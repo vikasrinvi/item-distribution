@@ -1,0 +1,84 @@
+# Cloth Distribution
+
+Stock and distribution register for free clothes, blankets, bags and other goods.
+Laravel 10, PHP 8.1, MySQL. Works without internet. Screens in Hindi and English.
+
+## Install on the factory computer (no internet needed)
+
+You need two things on a USB drive: this folder, and the **XAMPP for Windows installer with PHP 8.1**.
+
+1. Install XAMPP in `C:\xampp`.
+2. Copy this folder to `C:\cloth`. Do not put it inside `C:\xampp\htdocs`.
+3. In the XAMPP Control Panel, start **MySQL**.
+4. Double-click `C:\cloth\setup.bat`.
+5. In the XAMPP Control Panel, start (or restart) **Apache**.
+6. Open **Cloth Distribution** on the desktop, or `http://localhost:8080`.
+7. Sign in with username `admin` and password `admin123`. You must choose a new password at once.
+
+To start by itself with the computer: run the XAMPP Control Panel as administrator and tick **Service** beside Apache and MySQL.
+
+XAMPP's MySQL has no password by default. If you set one, write it in the `.env` file as `DB_PASSWORD` before running `setup.bat`.
+
+## Use from other computers and phones
+
+1. On the main computer, allow port 8080 in Windows Firewall (Inbound rule, TCP 8080, **Private** network only).
+2. Find its address with `ipconfig`, for example `192.168.1.10`. Ask your network person to keep this address fixed.
+3. On the other device, on the same Wi-Fi or network, open `http://192.168.1.10:8080`.
+
+Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get security fixes.
+
+## First steps
+
+1. **Master data > Departments**: check the three starting departments and which items belong to each.
+2. **Administration > Roles and permissions**: change the ready roles, or make your own.
+3. **Administration > Users**: give each person a role and at least one department. Workers get a 6-number PIN.
+4. **Import and export**: choose *Old distribution workbook*, pick the old Excel file, check the yellow rows, then import.
+5. **Stock count**: count the store and correct any difference.
+6. **Dispatch master**: add destinations, vehicles and drivers.
+7. **Settings**: set the address, the logo and a second backup folder on another drive.
+
+## Hindi / हिंदी
+
+- ऊपर **हिन्दी | English** बटन से भाषा कभी भी बदलें। हर व्यक्ति की भाषा याद रहती है।
+- **माल आया**: नया या वापस आया माल। **माल भेजा**: बाहर गया माल। **स्टॉक देखें**: कितना बचा है। **मेरी एंट्री**: आपकी एंट्री और उनकी मंज़ूरी।
+
+## Who sees what
+
+- The **role** decides what a person may do. The **departments** decide which items they may do it with.
+- A person can be limited further to some items of the department.
+- An entry with items of two departments is visible to both, but only someone with both departments (or the admin) can change, approve, dispatch or cancel it.
+- After an update from version 1, only the admin has departments. Everyone else sees no goods until the admin chooses their departments under **Users**.
+- A destination, person, supplier, vehicle, driver or category used by another department can only be changed by someone who sees every department.
+- Stock is kept once per item. Departments decide who sees it; they are not separate stores.
+
+## Reports
+
+**Reports > Report builder** has 12 ready-made reports. You can also choose rows, columns, figures, filters and a chart, then save the report. Each one exports to Excel and PDF.
+
+## Import and export
+
+- **Export in the layout of your Excel sheet** writes the same 13 tabs, headings and columns as the old workbook, filled up to today.
+
+- Every list and report has **Excel** and **PDF** buttons. **Export all data** puts everything in one Excel file.
+- Import takes `.xls`, `.xlsx` and `.csv`. Download an empty sheet, fill it and read it in. Hindi and English headings and names both work.
+- Nothing is saved until you check the rows and confirm. One wrong entry stops the whole import, so half an import is never saved.
+
+## Backup
+
+- A backup is made by itself on each day the system is used, and kept for 30 days in `storage\app\backups`.
+- With a second folder in Settings, each backup is copied there too. Copy one to USB every week.
+- `backup.bat` makes one now. To restore, drag a backup file onto `restore.bat`. It saves the present data first.
+
+## Update
+
+1. Make a backup.
+2. Copy the new files over the old folder and choose **Replace**. Keep `.env`, `storage` and `vendor`.
+3. Run `setup.bat`, or `php deploy/setup.php` in the folder. It updates the database and keeps your data.
+
+## For developers
+
+- The stock ledger is written only in `app/Services/StockService.php`. Rows are never edited or deleted.
+- Texts are in `lang/hi.json`; the English text is the key.
+- The `vendor` folder here has no test tools. With internet, `composer install` adds them; then run `vendor/bin/phpunit`.
+  Set `OLD_WORKBOOK` to the path of the old Excel file to include the full import test.
+- Font: Mukta by Ek Type, SIL Open Font License (`resources/fonts/OFL.txt`).

@@ -1,0 +1,6 @@
+<style>body{font-family:mukta;font-size:9.5pt;color:#17203a}h1{font-size:15pt;margin:0}p{margin:0 0 6pt}table{border-collapse:collapse;width:100%}th,td{border:.2mm solid #b9c1d6;padding:3pt 5pt;text-align:left;vertical-align:top}th{background:#27408b;color:#fff}.n{text-align:right}.k td{font-weight:bold;background:#e4e9f7}</style>
+<p>{{ \App\Models\Setting::organisation() }}</p><h1>{{ $table->title }}</h1><p>{{ $table->subtitle }}</p>
+@if($chart ?? null)<div style="margin:4pt 0 8pt">{!! $chart->svg() !!}</div>@if($chart->legend())<p>@foreach($chart->legend() as [$n, $c])<span style="background-color:{{ $c }}">&nbsp;&nbsp;&nbsp;</span> {{ $n }} &nbsp; @endforeach</p>@endif @endif
+<table><thead><tr>@foreach($table->columns as $c)<th class="{{ in_array($c['type'], ['qty', 'money']) ? 'n' : '' }}">{{ $c['label'] }}</th>@endforeach</tr></thead><tbody>
+@foreach($table->rows as $r)<tr class="{{ isset($r['_kind']) ? 'k' : '' }}">@foreach($table->columns as $c)<td class="{{ in_array($c['type'], ['qty', 'money']) ? 'n' : '' }}">{{ \App\Support\Table::show($r[$c['key']] ?? null, $c['type']) }}</td>@endforeach</tr>@endforeach</tbody></table>
+@foreach($table->notes as $n)<p style="margin-top:6pt">{{ $n }}</p>@endforeach

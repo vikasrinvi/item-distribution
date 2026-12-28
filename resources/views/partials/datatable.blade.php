@@ -1,0 +1,4 @@
+<div class="scroll report">@if(! $table->rows)<p class="empty">{{ __('No entries found.') }}</p>@else<table><thead><tr>@foreach($table->columns as $c)<th @class(['n' => in_array($c['type'], ['qty', 'money'])])>{{ $c['label'] }}</th>@endforeach</tr></thead><tbody>
+@foreach($table->rows as $r)<tr class="{{ $r['_kind'] ?? '' }}">@foreach($table->columns as $n => $c)@php($v = in_array($c['key'], $r['_same'] ?? [], true) ? '' : \App\Support\Table::show($r[$c['key']] ?? null, $c['type']))<td @class(['n' => in_array($c['type'], ['qty', 'money']), 'nw' => $c['type'] === 'date'])>@if($n === 0 && isset($r['_url']))<a href="{{ $r['_url'] }}">{{ $v }}</a>@else{{ $v }}@endif</td>@endforeach</tr>@endforeach
+</tbody></table>@endif</div>
+@foreach($table->notes as $n)<p class="hint" style="margin-top:8px">{{ $n }}</p>@endforeach

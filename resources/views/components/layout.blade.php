@@ -1,0 +1,37 @@
+@props(['title', 'wide' => false])
+@php($u = auth()->user())
+@php($office = $u && ! $u->isWorker() && ! $u->must_change_password)
+<!doctype html>
+<html lang="{{ app()->getLocale() }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ $title }} | {{ __('Cloth Distribution') }}</title>
+<link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ asset('app.css') }}?v={{ config('app.version') }}">
+<script src="{{ asset('app.js') }}?v={{ config('app.version') }}" defer></script>
+</head>
+<body class="{{ $u?->isWorker() ? 'worker' : '' }}">
+<header class="top"><div class="top-in">
+  <a class="brand" href="{{ route('home') }}">{{ __('Cloth Distribution') }}</a>
+  @auth<span class="who">{{ $u->name }} <small>{{ $u->role?->name }}</small></span>@endauth
+  <form method="post" class="lang" action="{{ route('language', 'en') }}" aria-label="{{ __('Language') }}">@csrf
+    <button formaction="{{ route('language', 'hi') }}" lang="hi" aria-pressed="{{ app()->getLocale() === 'hi' ? 'true' : 'false' }}">हिन्दी</button>
+    <button formaction="{{ route('language', 'en') }}" lang="en" aria-pressed="{{ app()->getLocale() === 'en' ? 'true' : 'false' }}">English</button>
+  </form>
+  @auth
+  @if($office)<a class="btn small" href="{{ route('password.edit') }}">{{ __('Change password') }}</a>@endif
+  <form method="post" action="{{ route('logout') }}">@csrf<button class="btn small">{{ __('Sign out') }}</button></form>@endauth
+</div>
+@if($office)
+<nav class="bar" aria-label="{{ __('Menu') }}"><details class="burger"><summary>{{ __('Menu') }}</summary></details>
+<ul>@foreach(\App\Support\Menu::for($u) as [$label, $to, $on])
+  @if(is_array($to))
+  <li><details name="menu" class="drop"><summary @class(['on' => $on])>{{ $label }}</summary><div>@foreach($to as [$l, $url, $here])<a href="{{ $url }}" @class(['on' => $here]) @if($here) aria-current="page" @endif>{{ $l }}</a>@endforeach</div></details></li>
+  @else<li><a href="{{ $url = $to }}" @class(['on' => $on]) @if($on) aria-current="page" @endif>{{ $label }}</a></li>@endif
+@endforeach</ul></nav>
+@endif
+</header>
+<main @class(['wide' => $wide])>@include('partials.messages'){{ $slot }}</main>
+</body>
+</html>
