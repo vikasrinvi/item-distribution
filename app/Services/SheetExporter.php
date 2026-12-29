@@ -173,7 +173,7 @@ class SheetExporter
         return Coordinate::stringFromColumnIndex($c);
     }
 
-    /** Received on the left, sent on the right, a yearly line under each year of goods sent, then TOTAL and BALANCE. */
+    /** Received on the left, sent on the right, then TOTAL and BALANCE. */
     private function clothes(string $name, string $title, array $codes, array $heads, int $out, int $size): void
     {
         $s = $this->tab($name, []);
@@ -187,26 +187,16 @@ class SheetExporter
         $this->heads($s, 2, $out, ['Date', ...$heads]);
         $s->freezePane('A3');
 
-        $last = 2;
-        $sums = [];
-        foreach ([['in', 1], ['out', $out]] as [$side, $c0]) {
+        // As in the workbook: an empty row between years, a line for the latest year, then TOTAL and BALANCE.
+        // TOTAL stops above that line, otherwise the latest year would be counted twice.
+        $end = ['in' => 3, 'out' => 3];
+        foreach (['in' => 1, 'out' => $out] as $side => $c0) {
             $r = $from = 3;
             $fy = null;
-            $close = function () use (&$r, &$from, &$sums, $s, $c0, $side) {
-                if ($side === 'out' && $r > $from) {
-                    for ($i = 1; $i <= 5; $i++) {
-                        $L = self::col($c0 + $i);
-                        $this->put($s, $c0 + $i, $r, "=SUM($L$from:$L".($r - 1).')', true);
-                    }
-                    $sums[] = $r;
-                    $r++;
-                }
-            };
             foreach ($this->of($codes, $side) as $m) {
                 $y = FinancialYear::nameFor($m['date']);
                 if ($side === 'out' && $fy !== null && $y !== $fy) {
-                    $close();
-                    $from = $r;
+                    $from = ++$r;
                 }
                 $fy = $y;
                 $this->day($s, $c0, $r, $m['date'], 'd-mmm-yy');
@@ -218,22 +208,22 @@ class SheetExporter
                 if ($note) {
                     $s->getComment([$c0, $r])->getText()->createText($note);
                 }
-                $r++;
+                $end[$side] = $r++;
             }
-            $close();
-            $last = max($last, $r - 1);
         }
-        $t = $last + 1;
+        $year = $end['out'] + 1;
+        $t = max($end['in'], $year) + 1;
         $this->put($s, 1, $t, 'TOTAL', true);
         $this->put($s, 1, $t + 1, 'BALANCE', true);
         for ($i = 1; $i <= 5; $i++) {
             [$a, $b] = [self::col(1 + $i), self::col($out + $i)];
-            $this->put($s, 1 + $i, $t, "=SUM({$a}3:$a$last)", true);
-            $this->put($s, $out + $i, $t, $sums ? '='.implode('+', array_map(fn ($x) => "$b$x", $sums)) : 0, true);
+            $this->put($s, $out + $i, $year, "=SUM($b$from:$b{$end['out']})", true);
+            $this->put($s, 1 + $i, $t, "=SUM({$a}3:$a{$end['in']})", true);
+            $this->put($s, $out + $i, $t, "=SUM({$b}3:$b{$end['out']})", true);
             $this->put($s, $out + $i, $t + 1, "=$a$t-$b$t", true);
         }
         $this->box($s, 'A2:F'.($t + 1));
-        $this->box($s, self::col($out).'2:'.self::col($end).($t + 1));
+        $this->box($s, self::col($out).'2:'.self::col($out + 5).($t + 1));
     }
 
     /**
@@ -241,7 +231,7 @@ class SheetExporter
      *
      * @return int the first free row
      */
-    private function register(Worksheet $s, string $code, int $row, int $c, string $title, ?string $sub = null, ?callable $only = null, ?string $label = null): int
+    private function register(Worksheet $s, string $code, int $row, int $c, string $title, ?string $sub = null, ?callable $only = null, ?string $label = null, bool $yearly = true): int
     {
         $L = fn ($i) => self::col($c + $i);
         $this->title($s, $L(0).$row.':'.$L($label ? 5 : 6).$row, $title, $label ? 14 : 12);
@@ -275,7 +265,7 @@ class SheetExporter
             if ($only && ! $only($y)) {
                 continue;
             }
-            if ($fy !== null && $y !== $fy) {
+            if ($yearly && $fy !== null && $y !== $fy) {
                 $close();
             }
             $fy = $y;
@@ -283,15 +273,18 @@ class SheetExporter
             $this->put($s, $c, $r, ++$n);
             $this->day($s, $c + ($in ? 1 : 3), $r, $m['date']);
             $this->put($s, $c + ($in ? 2 : 4), $r, $m['lines'][$code]['q']);
-            $this->put($s, $c + 5, $r, '='.($prev ? $L(5).$prev.'+' : '').$L(2).$r.'-'.$L(4).$r, (bool) $sub);
+            // The balance is written the way each tab of the workbook writes it.
+            [$got, $gave, $was] = [$L(2).$r, $L(4).$r, $L(5).$prev];
+            $this->put($s, $c + 5, $r, $sub ? ($prev ? "=$got+($was-$gave)" : ($in ? "=$got" : "=$got-$gave")) : ($prev ? "=($was+$got)-$gave" : "=$got-$gave"), (bool) $sub);
             $this->say($s, $c + 6, $r, $m['remark']);
             $prev = $r;
             $r++;
         }
-        $close();
+        $yearly && $close();
         $this->put($s, $c, $r, 'TOTAL', true);
         foreach ([2, 4] as $i) {
-            $this->put($s, $c + $i, $r, $sums ? '='.implode('+', array_map(fn ($x) => $L($i).$x, $sums)) : 0, true);
+            $all = $r > $from ? '=SUM('.$L($i).$from.':'.$L($i).($r - 1).')' : 0;
+            $this->put($s, $c + $i, $r, $sums ? '='.implode('+', array_map(fn ($x) => $L($i).$x, $sums)) : $all, true);
         }
         $this->put($s, $c + 5, $r, '='.$L(2).$r.'-'.$L(4).$r, true);
         $this->box($s, $L(0).$top.':'.$L(6).$r);
@@ -308,7 +301,13 @@ class SheetExporter
         $this->put($s, 3, 1, 'PCS. IN EACH CARTON', true);
         $this->put($s, 4, 1, $pack, true);
         $this->heads($s, 2, 1, ['Date', 'Quantity in C/s ', 'Total Qty. in Pcs', 'Remark']);
-        $this->issueOnly($s, 3, ['ganga_jal'], fn ($m, $r) => [2 => $m['lines']['ganga_jal']['c'] ?? round($m['lines']['ganga_jal']['q'] / $pack, 2), 3 => $m['lines']['ganga_jal']['q'], 4 => $m['remark']], [2, 3], 4, 2);
+        $this->issueOnly($s, 3, ['ganga_jal'], function ($m, $r) use ($pack) {
+            ['q' => $q, 'c' => $c] = $m['lines']['ganga_jal'];
+            $c ??= $q / $pack;
+
+            // Cartons x pieces in a carton; where another number was counted, the count is kept.
+            return [2 => $c, 3 => abs($c * $pack - $q) < 0.01 ? "=B$r*\$D\$1" : $q, 4 => ['say' => $m['remark']]];
+        }, [2, 3], 4, 2);
         $s->getRowDimension(1)->setRowHeight(62);
         $s->getStyle('C1')->getAlignment()->setWrapText(true);
     }
@@ -320,7 +319,7 @@ class SheetExporter
         $s->getRowDimension(1)->setRowHeight(42);
         $this->heads($s, 2, 1, ['Date', 'Quantity in Sq. Ft.', 'Quantity in Sq. Ft.', 'Remark']);
         $this->heads($s, 3, 2, ['TILES', 'GRANITES'], null);
-        $this->issueOnly($s, 4, ['tiles', 'granite'], fn ($m, $r) => [2 => $m['lines']['tiles']['q'] ?? null, 3 => $m['lines']['granite']['q'] ?? null, 4 => $m['remark']], [2, 3], 4, 2);
+        $this->issueOnly($s, 4, ['tiles', 'granite'], fn ($m, $r) => [2 => $m['lines']['tiles']['q'] ?? null, 3 => $m['lines']['granite']['q'] ?? null, 4 => ['say' => $m['remark']]], [2, 3], 4, 2);
     }
 
     /** Date, figures, remark; a line after each year; TOTAL ISSUED at the end. */
@@ -348,15 +347,15 @@ class SheetExporter
             $fy = $y;
             $this->day($s, 1, $r, $m['date']);
             foreach ($cells($m, $r) as $c => $v) {
-                is_string($v) ? $this->say($s, $c, $r, $v) : $this->put($s, $c, $r, $v);
+                is_array($v) ? $this->say($s, $c, $r, $v['say']) : $this->put($s, $c, $r, $v);
             }
             $r++;
         }
-        $close();
+        $sums && $close();
         $this->put($s, 1, $r, 'TOTAL  ISSUED', true);
         foreach ($sumCols as $c) {
             $L = self::col($c);
-            $this->put($s, $c, $r, $sums ? '='.implode('+', array_map(fn ($x) => "$L$x", $sums)) : 0, true);
+            $this->put($s, $c, $r, $sums ? '='.implode('+', array_map(fn ($x) => "$L$x", $sums)) : ($r > $from ? "=SUM($L$from:$L".($r - 1).')' : 0), true);
         }
         $this->box($s, "A$headRow:".self::col($end).$r);
         $s->getStyle(self::col($end).$headRow.':'.self::col($end).$r)->getAlignment()->setWrapText(true);
@@ -368,7 +367,7 @@ class SheetExporter
         $s = $this->tab('ANAND NOTE BOOK ITEMS', ['A' => 9, 'B' => 11, 'C' => 10, 'D' => 11, 'E' => 9, 'F' => 10, 'G' => 35, 'I' => 9, 'J' => 12, 'K' => 10, 'L' => 12, 'M' => 9, 'N' => 11.5, 'O' => 40]);
         $end = FinancialYear::nameFor(now());
         $this->register($s, 'note_book', 1, 1, 'DETAILS OF NOTEBOOK', null, fn ($y) => $y > '2023-24', '2024-2025 to '.substr($end, 0, 4).'-20'.substr($end, 5));
-        $this->register($s, 'note_book', 1, 9, 'DETAILS OF NOTEBOOK', null, fn ($y) => $y <= '2023-24', '2023-2024');
+        $this->register($s, 'note_book', 1, 9, 'DETAILS OF NOTEBOOK', null, fn ($y) => $y <= '2023-24', '2023-2024', false);
     }
 
     private function medical(): void
@@ -401,11 +400,11 @@ class SheetExporter
         $end = max(6, $r - 1);
         $this->put($s, 2, $end + 1, 'Total', true);
         $this->put($s, 2, $end + 2, 'Balance', true);
-        foreach (['C', 'D', 'E', 'F'] as $L) {
+        foreach (['C', 'D', 'E', 'F', 'G'] as $L) {
             $s->setCellValue($L.($end + 1), "=SUM({$L}6:$L$end)");
             $L !== 'C' && $s->setCellValue($L.($end + 2), "={$L}5-$L".($end + 1));
         }
-        $s->getStyle('C'.($end + 1).':F'.($end + 2))->getFont()->setBold(true);
+        $s->getStyle('C'.($end + 1).':G'.($end + 2))->getFont()->setBold(true);
         $this->box($s, 'A3:H'.($end + 2));
         $s->getStyle("H6:H$end")->getAlignment()->setHorizontal('left')->setWrapText(true);
         $s->getStyle('G3')->applyFromArray(['fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => 'FFCC00']]]);
@@ -427,25 +426,32 @@ class SheetExporter
             $this->put($s, 4, $r, $m['lines']['blanket_printed']['q'] ?? null);
             $r++;
         }
+        // Received is totalled right under the receipts, and the running balance starts from there.
+        $in = $r;
+        $this->put($s, 1, $in, 'TOTAL ', true);
+        foreach (['C', 'D'] as $L) {
+            $s->setCellValue("$L$in", $in > 3 ? "=SUM({$L}3:$L".($in - 1).')' : 0);
+        }
         $o = 4;
         $out = $this->of($codes, 'out');
-        $t = max($r, 4 + $out->count(), 5);
         foreach ($out as $m) {
             $this->day($s, 6, $o, $m['date']);
             $this->put($s, 7, $o, $m['lines']['blanket_plain']['q'] ?? null);
             $this->put($s, 8, $o, $m['lines']['blanket_printed']['q'] ?? null);
             $this->put($s, 9, $o, $m['gate']);
             $this->say($s, 10, $o, $m['remark']);
-            $this->put($s, 11, $o, ($o === 4 ? "=C$t" : '=K'.($o - 1))."-G$o");
-            $this->put($s, 12, $o, ($o === 4 ? "=D$t" : '=L'.($o - 1))."-H$o");
+            $this->put($s, 11, $o, ($o === 4 ? "=C$in" : '=K'.($o - 1))."-G$o");
+            $this->put($s, 12, $o, ($o === 4 ? "=D$in" : '=L'.($o - 1))."-H$o");
             $o++;
         }
+        $t = max($o, $in + 1, 5);
         $this->put($s, 1, $t, 'total ', true);
-        foreach (['C' => 3, 'D' => 3, 'G' => 4, 'H' => 4] as $L => $from) {
-            $s->setCellValue("$L$t", "=SUM($L$from:$L".($t - 1).')');
-            $s->getStyle("$L$t")->getFont()->setBold(true);
+        foreach (['G', 'H'] as $L) {
+            $s->setCellValue("$L$t", "=SUM({$L}4:$L".($t - 1).')');
         }
-        $this->box($s, "A2:D$t");
+        $s->getStyle("C$in:D$in")->getFont()->setBold(true);
+        $s->getStyle("G$t:H$t")->getFont()->setBold(true);
+        $this->box($s, "A2:D$in");
         $this->box($s, "F2:L$t");
         $s->freezePane('A3');
     }
@@ -484,7 +490,7 @@ class SheetExporter
         }
         $this->heads($s, 2, 1, ['S.NO', 'ITEM NAME', ...$head]);
 
-        $line = function (int $r, $no, string $name, string $code) use ($s, $years, $fyId, $rates, $qty): void {
+        $line = function (int $r, $no, string $name, string $code, bool $cloth = false) use ($s, $years, $fyId, $rates, $qty): void {
             $item = $this->items->get($code);
             $this->put($s, 1, $r, $no);
             $this->put($s, 2, $r, $name);
@@ -505,7 +511,7 @@ class SheetExporter
                 $c = self::col(4 + 2 * $i);
                 $rate = $by[$fyId[$y] ?? 0] ?? null;
                 $this->put($s, 4 + 2 * $i, $r, $q);
-                $rate !== null && $this->put($s, 5 + 2 * $i, $r, $rate == $main ? "=$c$r*\$C$r" : "=$c$r*$rate");
+                $rate !== null && $this->put($s, 5 + 2 * $i, $r, $rate != $main ? "=$c$r*$rate" : ($cloth && $i ? "=$c$r*C$r" : "=C$r*$c$r"));
             }
         };
         $total = function (int $r, string $a, string $b, callable $formula) use ($s, $years): void {
@@ -534,18 +540,18 @@ class SheetExporter
         }
         $r++;
         $a = $r;
-        $total($a, 'A', 'TOTAL  VALUE', fn ($c) => "=SUM({$c}3:$c".($a - 2).')');
+        $total($a, 'A', 'TOTAL  VALUE', fn ($c) => "=SUM({$c}3:$c".($a - 1).')');
         $r += 2;
         $b0 = $r;
         $this->heads($s, $r++, 2, ['PLAIN CLOTH ', ...$head]);
         foreach (['pant_shirt' => 'PANT & SHIRT', 'ladies_suit' => 'LADIES SUIT', 'sari' => 'SARI', 'children_cloth' => 'CHILDREN CLOTH'] as $code => $name) {
-            $line($r, $r - $b0, $name, $code);
+            $line($r, $r - $b0, $name, $code, true);
             $r++;
         }
         $w0 = $r;
         $this->put($s, 2, $r++, 'WOOLEN CLOTH', true);
         foreach (['gents_woolen' => 'GENTS WOOLEN', 'ladies_woolen' => 'LADIES WOOLEN', 'shawl' => 'SHAWL', 'coat' => 'COAT', 'children_woolen' => 'CHILDREN WOOLEN'] as $code => $name) {
-            $line($r, $r - $w0, $name, $code);
+            $line($r, $r - $w0, $name, $code, true);
             $r++;
         }
         $b = $r;

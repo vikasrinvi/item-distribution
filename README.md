@@ -46,6 +46,7 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 
 - The **role** decides what a person may do. The **departments** decide which items they may do it with.
 - A person can be limited further to some items of the department.
+- **Reports > Excel sheet report** shows the old workbook tab by tab and downloads all its sheets in one Excel file.
 - An entry with items of two departments is visible to both, but only someone with both departments (or the admin) can change, approve, dispatch or cancel it.
 - After an update from version 1, only the admin has departments. Everyone else sees no goods until the admin chooses their departments under **Users**.
 - A destination, person, supplier, vehicle, driver or category used by another department can only be changed by someone who sees every department.

@@ -83,6 +83,7 @@ Route::middleware(['auth', 'ready', 'daily.backup'])->group(function () {
     // Reports
     Route::middleware('can:reports.view')->group(function () {
         Route::get('report-builder', [BuilderController::class, 'show'])->name('builder');
+        Route::get('reports/sheet', [ReportController::class, 'sheet'])->name('reports.sheet');
         Route::get('reports/{name?}', [ReportController::class, 'show'])->name('reports');
     });
     Route::middleware('can:reports.build')->group(function () {

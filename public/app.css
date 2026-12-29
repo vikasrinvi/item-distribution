@@ -202,3 +202,7 @@ tr[data-level=error] td { background: var(--bad-tint); } tr[data-level=check] td
 .act { justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); align-items: end; }
 .entry.way-pending { border-left-color: var(--wait); } .entry.way-delivered { border-left-color: var(--in); }
 @media (max-width: 960px) { .build { grid-template-columns: minmax(0, 1fr); } .build > section { order: -1; } }
+
+/* The old workbook on the screen */
+.xl { width: auto; font-variant-numeric: tabular-nums; } .xl td { padding: 6px 10px; min-width: 64px; max-width: 380px; border: 0; vertical-align: middle; }
+.xl td.x { border: 1px solid var(--line); } .xl td.b { font-weight: 700; } .xl td.c { text-align: center; } .xl td.neg { color: var(--bad, #b3261e); } .xl small { display: block; white-space: normal; }

@@ -27,6 +27,7 @@ class Menu
             ]],
             [__('Stock'), route('stock.index'), $at('stock.*'), 'stock.view'],
             [__('Reports'), [
+                [__('Excel sheet report'), route('reports.sheet'), $at('reports.sheet'), 'reports.view'],
                 [__('Report builder'), route('builder'), $at('builder*'), 'reports.view'],
                 ...array_map(fn ($n) => [\App\Services\ReportService::title($n), route('reports', $n), $at('reports') && ($r->route('name') ?? 'summary') === $n, 'reports.view'], \App\Services\ReportService::NAMES),
             ]],

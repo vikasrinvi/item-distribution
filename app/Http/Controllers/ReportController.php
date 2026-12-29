@@ -8,12 +8,25 @@ use App\Models\Item;
 use App\Models\Person;
 use App\Services\Exporter;
 use App\Services\ReportService;
+use App\Services\SheetExporter;
+use App\Support\SheetView;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
     /** Which filters each report uses besides the period. */
     private const FILTERS = ['summary' => [], 'stock' => [], 'ledger' => ['item'], 'destinations' => ['destination', 'item'], 'people' => ['person', 'item'], 'gatepass' => ['destination']];
+
+    /** The old workbook on the screen, one tab at a time. */
+    public function sheet(Request $request, SheetExporter $sheets)
+    {
+        @set_time_limit(300);
+        $book = $sheets->build($request->user());
+        $names = $book->getSheetNames();
+        $at = min(max((int) $request->input('sheet', 1), 1), count($names)) - 1;
+
+        return view('reports.sheet', ['names' => $names, 'at' => $at, 'rows' => SheetView::rows($book->getSheet($at))]);
+    }
 
     public function show(Request $request, ReportService $reports, Exporter $exporter, string $name = 'summary')
     {

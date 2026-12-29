@@ -522,5 +522,9 @@
  "unit.sqft": "वर्ग फुट",
     "Only a person of every department on this gate pass can change it.": "इस गेट पास में दूसरे विभाग का माल भी है। इसे सिर्फ वही बदल सकता है जिसके पास वे सभी विभाग हों।",
     "Another department also uses this name. Ask the admin to change it.": "यह नाम दूसरा विभाग भी इस्तेमाल करता है। इसे बदलने के लिए एडमिन से कहें।",
-    "Choose departments for: :names. They cannot see or enter any goods until then.": "इनके विभाग चुनें: :names। तब तक वे कोई माल देख या दर्ज नहीं कर सकते।"
+    "Choose departments for: :names. They cannot see or enter any goods until then.": "इनके विभाग चुनें: :names। तब तक वे कोई माल देख या दर्ज नहीं कर सकते।",
+    "Excel sheet report": "Excel शीट रिपोर्ट",
+    "Download all sheets (.xlsx)": "सभी शीट डाउनलोड करें (.xlsx)",
+    "Sheets": "शीट",
+    "The same sheets as \"FREE CLOTH DISTRIBUTION GIFT DETAILS\", filled from the register up to today. The download has all :n sheets in one file.": "\"FREE CLOTH DISTRIBUTION GIFT DETAILS\" जैसी ही शीट, रजिस्टर से आज तक की जानकारी के साथ। डाउनलोड में सभी :n शीट एक ही फ़ाइल में हैं।"
 }

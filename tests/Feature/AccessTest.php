@@ -296,6 +296,56 @@ class AccessTest extends RegisterTestCase
         $this->assertSame('s', $book->getSheetByName('OTHER ITEMS')->getCell('G3')->getDataType());
     }
 
+    public function test_sheet_export_uses_the_formulas_of_the_workbook(): void
+    {
+        foreach (['sari', 'blanket_plain', 't_shirt', 'bag_425'] as $code) {
+            $this->receive(100, '2025-01-01', $code);
+            foreach (['2025-01-02' => 10, '2025-06-01' => 20, '2025-06-02' => 5] as $d => $q) {
+                $this->stock()->approveIssue($this->send($q, $d, $code), null);
+            }
+        }
+        foreach (['2026-06-01' => [120, 2], '2026-06-02' => [100, 2]] as $d => [$q, $c]) {
+            $this->stock()->approveIssue($this->stock()->saveIssue(null, ['issued_on' => $d, 'destination_id' => $this->place()->id], [['item_id' => $this->item('ganga_jal')->id, 'quantity' => $q, 'cartons' => $c]], true), null);
+        }
+        foreach (['t_shirt' => 70, 'sari' => 400] as $code => $rate) {
+            foreach (['2025-01-02', '2025-06-01'] as $d) {
+                \App\Models\ItemRate::updateOrCreate(['item_id' => $this->item($code)->id, 'financial_year_id' => \App\Models\FinancialYear::forDate(\Illuminate\Support\Carbon::parse($d))->id], ['rate' => $rate]);
+            }
+        }
+        $book = app(SheetExporter::class)->build($this->admin);
+        $is = function (string $tab, array $cells) use ($book) {
+            foreach ($cells as $c => [$f, $v]) {
+                $cell = $book->getSheetByName($tab)->getCell($c);
+                $this->assertSame([$f, (float) $v], [$cell->getValue(), (float) $cell->getCalculatedValue()], "$tab $c");
+            }
+        };
+        // The latest year has its own line, and TOTAL does not count it a second time.
+        $is('plain clothes', ['K7' => ['=SUM(K5:K6)', 25], 'D8' => ['=SUM(D3:D3)', 100], 'K8' => ['=SUM(K3:K6)', 35], 'K9' => ['=D8-K8', 65]]);
+        $is('kambal', ['C4' => ['=SUM(C3:C3)', 100], 'K4' => ['=C4-G4', 90], 'K5' => ['=K4-G5', 70], 'G7' => ['=SUM(G4:G6)', 35]]);
+        $is('ANAND TEE SHIRT', ['F3' => ['=C3-E3', 100], 'F4' => ['=(F3+C4)-E4', 90]]);
+        $is('anand bag', ['F4' => ['=C4', 100], 'F5' => ['=C5+(F4-E5)', 90]]);
+        $is('GANGA JAL', ['C3' => ['=B3*$D$1', 120], 'C5' => ['=SUM(C3:C4)', 220]]);
+        $this->assertEquals(100, $book->getSheetByName('GANGA JAL')->getCell('C4')->getValue());
+        $is('SUMMARY', ['G6' => ['=C6*F6', 700], 'I21' => ['=H21*C21', 10000]]);
+    }
+
+    public function test_sheet_report_shows_every_tab_and_only_own_goods(): void
+    {
+        $this->twoDepartments();
+        $names = app(SheetExporter::class)->build($this->admin)->getSheetNames();
+        $this->actingAs($this->admin)->get('/')->assertSee('/reports/sheet');
+        foreach ($names as $i => $n) {
+            $this->get('/reports/sheet?sheet='.($i + 1))->assertOk()->assertSee(trim($n))->assertDontSee('#REF')->assertDontSee('#VALUE')->assertDontSee('=SUM');
+        }
+        $this->get('/reports/sheet')->assertSeeInOrder(['TOTAL', '100', 'BALANCE', '90'])->assertSee('Sent to Lalitpur');
+        $this->get('/reports/sheet?sheet=999')->assertOk();
+        $this->actingAs($this->person('manager', ['Clothes'], 'clothes'));
+        $this->get('/reports/sheet?sheet=7')->assertOk()->assertDontSee('LALITPUR');
+        $this->actingAs($this->worker)->get('/reports/sheet')->assertForbidden();
+        Role::named('viewer')->grant(['reports.view']);
+        $this->actingAs($this->viewer->fresh())->get('/reports/sheet')->assertOk()->assertDontSee('SUMMARY')->assertDontSee('Download all sheets');
+    }
+
     public function test_permissions_of_standard_roles_exist(): void
     {
         foreach (Permissions::ROLES as $k => $_) {
