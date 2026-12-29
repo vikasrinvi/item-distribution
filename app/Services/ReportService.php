@@ -19,11 +19,13 @@ use Illuminate\Support\Facades\DB;
 /** Every figure here is calculated from the stock ledger; nothing is typed in. */
 class ReportService
 {
-    public const NAMES = ['summary', 'stock', 'ledger', 'destinations', 'people', 'gatepass'];
+    public const NAMES = ['received', 'sent', 'summary', 'stock', 'ledger', 'destinations', 'people', 'gatepass'];
 
     public static function title(string $name): string
     {
         return match ($name) {
+            'received' => __('Goods received register'),
+            'sent' => __('Goods sent register'),
             'summary' => __('Donation summary'),
             'stock' => __('Stock balance'),
             'ledger' => __('Item ledger'),
@@ -36,11 +38,12 @@ class ReportService
     /** @param array{fy?: ?int, from?: ?string, to?: ?string, item?: ?int, destination?: ?int, person?: ?int} $f */
     public function build(string $name, array $f): Table
     {
-        if (! empty($f['fy']) && $fy = FinancialYear::find($f['fy'])) {
+        // Typed dates count more than a chosen year.
+        if (empty($f['from']) && empty($f['to']) && ! empty($f['fy']) && $fy = FinancialYear::find($f['fy'])) {
             $f['from'] = $fy->starts_on->toDateString();
             $f['to'] = $fy->ends_on->toDateString();
         }
-        $f += ['from' => null, 'to' => null, 'item' => null, 'destination' => null, 'person' => null];
+        $f += ['from' => null, 'to' => null, 'item' => null, 'destination' => null, 'person' => null, 'supplier' => null, 'vr' => null];
 
         $table = $this->$name($f);
         if (auth()->user() && ! auth()->user()->allows('values.view')) {
@@ -72,6 +75,56 @@ class ReportService
     private function between($q, string $col, array $f)
     {
         return $q->when($f['from'], fn ($q, $d) => $q->where($col, '>=', $d))->when($f['to'], fn ($q, $d) => $q->where($col, '<=', $d));
+    }
+
+    /** Every line received, with its party and bill. */
+    private function received(array $f): Table
+    {
+        $t = (new Table(__('Goods received register'), $this->period($f), 'goods-received-register'))
+            ->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('type', __('Type'))->column('party', __('Party / supplier'))->column('bill', __('Bill number'))->column('bill_date', __('Bill date'), 'date')
+            ->column('item', __('Item'))->column('qty', __('Quantity'), 'qty')->column('unit', __('Unit'))->column('remark', __('Remark'))->column('by', __('Entered by'));
+        $q = $this->between(Receipt::visibleTo(auth()->user())->with('supplier', 'destination', 'creator', 'lines.item')->where('status', 'posted'), 'received_on', $f)
+            ->when($f['vr'], fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('vr_no', $v)))
+            ->when($f['supplier'], fn ($q, $v) => $q->where('supplier_id', $v))->orderBy('received_on')->orderBy('id');
+
+        return $this->lineRows($t, $q->get(), $f, fn ($r, $l) => ['date' => $r->received_on, 'type' => __('receipt.'.$r->type), 'party' => $r->supplier?->name ?? $r->destination?->name, 'bill' => $r->invoice_no, 'bill_date' => $r->bill_date,
+            'remark' => $l->remark ?: $r->remark, 'by' => $r->enteredBy(), '_url' => route('receipts.show', $r->id)]);
+    }
+
+    /** Every line sent, with who issued it and who reviewed it. */
+    private function sent(array $f): Table
+    {
+        $t = (new Table(__('Goods sent register'), $this->period($f), 'goods-sent-register'))
+            ->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('gate', __('Gate pass'))->column('dest', __('Destination'))->column('item', __('Item'))->column('qty', __('Quantity'), 'qty')->column('unit', __('Unit'))
+            ->column('person', __('Requested by'))->column('taker', __('Received by'))->column('by', __('Issued by'))->column('review', __('Reviewed by'))->column('remark', __('Remark'));
+        $q = $this->between(Issue::visibleTo(auth()->user())->with('destination', 'requester', 'receiver', 'creator', 'approver', 'lines.item')->where('status', 'approved'), 'issued_on', $f)
+            ->when($f['vr'], fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('vr_no', $v)))
+            ->when($f['destination'], fn ($q, $v) => $q->where('destination_id', $v))
+            ->when($f['person'], fn ($q, $v) => $q->where(fn ($q) => $q->where('requested_by', $v)->orWhere('received_by', $v)))->orderBy('issued_on')->orderBy('id');
+
+        return $this->lineRows($t, $q->get(), $f, fn ($i, $l) => ['date' => $i->issued_on, 'gate' => $i->gate_pass_no, 'dest' => $i->destination->name, 'person' => $i->requester?->name, 'taker' => $i->receiver?->name,
+            'by' => $i->issuedBy(), 'review' => $i->reviewedBy(), 'remark' => $i->remark, '_url' => route('issues.show', $i->id)]);
+    }
+
+    private function lineRows(Table $t, $docs, array $f, callable $row): Table
+    {
+        $ids = auth()->user()?->itemIds();
+        $sum = [];
+        foreach ($docs as $d) {
+            foreach ($d->lines as $l) {
+                if (($ids !== null && ! in_array($l->item_id, $ids)) || ($f['item'] && $l->item_id != $f['item']) || ($f['vr'] && $l->vr_no != $f['vr'])) {
+                    continue;
+                }
+                $sum[$l->item->unit] = round(($sum[$l->item->unit] ?? 0) + $l->quantity, 2);
+                $t->row($row($d, $l) + ['vr' => $l->vr_no, 'item' => $l->item->name, 'qty' => $l->quantity, 'unit' => __('unit.'.$l->item->unit)]);
+            }
+        }
+        // Pieces and square feet are never added together.
+        foreach ($sum as $unit => $q) {
+            $t->row(['_kind' => 'total', 'item' => __('Total'), 'qty' => $q, 'unit' => __('unit.'.$unit)]);
+        }
+
+        return $t;
     }
 
     private function summary(array $f): Table
@@ -165,7 +218,7 @@ class ReportService
     {
         $item = $f['item'] ? Item::find($f['item']) : null;
         $t = (new Table(__('Item ledger').($item ? ': '.$item->name : ''), $this->period($f), 'item-ledger'))
-            ->column('date', __('Date'), 'date')->column('what', __('Entry'))->column('where', __('From / to'))
+            ->column('date', __('Date'), 'date')->column('vr', __('VR no.'))->column('what', __('Entry'))->column('where', __('From / to'))
             ->column('received', __('Received'), 'qty')->column('issued', __('Issued'), 'qty')->column('balance', __('Balance'), 'qty')->column('remark', __('Remark'));
         if (! $item) {
             return $t;
@@ -176,13 +229,18 @@ class ReportService
         }
         $moves = $this->between(StockMovement::where('item_id', $item->id), 'moved_on', $f)->orderBy('moved_on')->orderBy('id')->get();
         $docs = [
-            'receipt' => Receipt::with('supplier', 'destination')->findMany($moves->where('source_type', 'receipt')->pluck('source_id'))->keyBy('id'),
-            'issue' => Issue::with('destination')->findMany($moves->where('source_type', 'issue')->pluck('source_id'))->keyBy('id'),
+            'receipt' => Receipt::with('supplier', 'destination', 'lines')->findMany($moves->where('source_type', 'receipt')->pluck('source_id'))->keyBy('id'),
+            'issue' => Issue::with('destination', 'lines')->findMany($moves->where('source_type', 'issue')->pluck('source_id'))->keyBy('id'),
             'correction' => StockCorrection::findMany($moves->where('source_type', 'correction')->pluck('source_id'))->keyBy('id'),
         ];
         $in = $out = 0;
+        $numbers = [];
         foreach ($moves as $m) {
             $d = $docs[$m->source_type][$m->source_id] ?? null;
+            // An entry may hold this item twice; its movements were written in the order of its lines.
+            $at = "$m->source_type.$m->source_id.".(int) $m->is_reversal;
+            $numbers[$at] ??= $m->source_type === 'correction' ? [$d->vr_no] : $d->lines->where('item_id', $item->id)->sortBy('id')->pluck('vr_no')->all();
+            $vr = array_shift($numbers[$at]);
             $running = round($running + $m->quantity, 2);
             [$what, $where, $remark] = match ($m->source_type) {
                 'receipt' => [__('receipt.'.$d->type), $d->supplier?->name ?? $d->destination?->name, trim($d->invoice_no.' '.$d->remark)],
@@ -191,7 +249,7 @@ class ReportService
             };
             // A cancelled entry shows on its own side with a minus, so the totals stay true.
             $isIssue = $m->source_type === 'issue';
-            $row = ['date' => $m->moved_on, 'what' => $what.($m->is_reversal ? ' ('.__('status.cancelled').')' : ''), 'where' => $where,
+            $row = ['date' => $m->moved_on, 'vr' => $vr, 'what' => $what.($m->is_reversal ? ' ('.__('status.cancelled').')' : ''), 'where' => $where,
                 'received' => $isIssue ? null : $m->quantity, 'issued' => $isIssue ? -$m->quantity : null,
                 'balance' => $item->is_stock_tracked ? $running : null, 'remark' => $remark];
             $in += $row['received'] ?? 0;
@@ -282,12 +340,12 @@ class ReportService
     {
         $t = (new Table(__('Gate pass register'), $this->period($f), 'gate-pass-register'))
             ->column('no', __('Gate pass number'))->column('date', __('Date'), 'date')->column('dest', __('Destination'))
-            ->column('person', __('Person'))->column('items', __('Items'))->column('status', __('Status'));
+            ->column('person', __('Person'))->column('vr', __('VR no.'))->column('items', __('Items'))->column('status', __('Status'));
         $q = $this->between(Issue::visibleTo(auth()->user())->with('destination', 'requester', 'receiver', 'lines.item')->whereNotNull('gate_pass_no'), 'issued_on', $f)
             ->when($f['destination'], fn ($q, $v) => $q->where('destination_id', $v))->orderBy('gate_pass_no');
         foreach ($q->get() as $i) {
             $t->row(['no' => $i->gate_pass_no, 'date' => $i->issued_on, 'dest' => $i->destination->name, 'person' => $i->requester?->name ?? $i->receiver?->name,
-                'items' => $i->lines->map(fn ($l) => $l->item->name.' '.Fmt::qty($l->quantity))->join(', '), 'status' => __('status.'.$i->status), '_url' => route('issues.show', $i->id)]);
+                'vr' => Fmt::vrs($i->lines), 'items' => $i->lines->map(fn ($l) => $l->item->name.' '.Fmt::qty($l->quantity))->join(', '), 'status' => __('status.'.$i->status), '_url' => route('issues.show', $i->id)]);
         }
 
         return $t;

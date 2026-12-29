@@ -167,11 +167,14 @@ class ScreensTest extends RegisterTestCase
     {
         $this->actingAs($this->manager);
         $s = \App\Models\Supplier::create(['name_en' => 'Panipat']);
-        $d = ['received_on' => '2026-12-28', 'type' => 'purchase', 'supplier_id' => $s->id, 'invoice_no' => 'A1', 'quantity' => [$this->item()->id => 5]];
+        $d = ['received_on' => '2026-12-28', 'type' => 'purchase', 'supplier_id' => $s->id, 'invoice_no' => 'A1', 'bill_date' => '2026-12-27', 'quantity' => [$this->item()->id => 5]];
         $this->post('/receipts', $d)->assertSessionHasNoErrors()->assertSessionHas('done');
         $this->post('/receipts', $d)->assertSessionHas('repeat');
         $this->post('/receipts', $d + ['same_invoice' => 1])->assertSessionHas('done');
         $this->post('/receipts', ['received_on' => '2026-12-29'] + $d)->assertSessionHasErrors('received_on');
+        foreach (['supplier_id', 'invoice_no', 'bill_date'] as $need) {
+            $this->post('/receipts', [$need => null] + $d)->assertSessionHasErrors($need);
+        }
         $this->post('/receipts', ['type' => 'return'] + $d)->assertSessionHasErrors('destination_id');
         $this->post('/receipts', ['quantity' => []] + $d + ['same_invoice' => 1])->assertSessionHas('error');
         $this->assertSame(10.0, $this->stock()->balance($this->item()->id));

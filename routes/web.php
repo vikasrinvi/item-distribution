@@ -6,6 +6,8 @@ use App\Http\Controllers\BuilderController;
 use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\DataController;
 use App\Http\Controllers\DispatchController;
+use App\Http\Controllers\FindController;
+use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\MasterController;
@@ -31,12 +33,17 @@ Route::middleware(['auth', 'ready', 'daily.backup'])->group(function () {
     Route::get('password', [AuthController::class, 'editPassword'])->name('password.edit');
     Route::put('password', [AuthController::class, 'updatePassword'])->name('password.update');
     Route::get('/', [HomeController::class, 'index'])->name('home');
+    Route::get('find', FindController::class)->name('find');
+    Route::get('help', HelpController::class)->name('help');
     Route::get('my-entries', [HomeController::class, 'mine'])->name('mine');
 
     // Transactions
     Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index')->middleware('can:receipts.view');
     Route::get('receipts/create', [ReceiptController::class, 'create'])->name('receipts.create')->middleware('can:receipts.create');
     Route::post('receipts', [ReceiptController::class, 'store'])->name('receipts.store')->middleware('can:receipts.create');
+    Route::get('receipts/grid', [ReceiptController::class, 'grid'])->name('receipts.grid')->middleware('can:receipts.create');
+    Route::post('receipts/grid', [ReceiptController::class, 'storeGrid'])->name('receipts.grid.store')->middleware('can:receipts.create');
+    Route::put('receipts/{receipt}/bill', [ReceiptController::class, 'updateBill'])->name('receipts.bill')->middleware('can:receipts.cancel');
     Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->name('receipts.show')->whereNumber('receipt');
     Route::get('receipts/{receipt}/file', [ReceiptController::class, 'file'])->name('receipts.file');
     Route::post('receipts/{receipt}/cancel', [ReceiptController::class, 'cancel'])->name('receipts.cancel')->middleware('can:receipts.cancel');

@@ -32,7 +32,7 @@ class AccessTest extends RegisterTestCase
         $u = $this->person('manager', ['Clothes'], 'clothes');
         $this->actingAs($u);
         $this->get('/stock')->assertSee('Sari')->assertDontSee('Mask');
-        $this->get('/issues')->assertSee('Sari 10')->assertDontSee('Mask 70');
+        $this->get('/issues')->assertSee('Sari</td><td class="n">10<', false)->assertDontSee('<td>Mask', false);
         $this->get("/issues/$sari->id")->assertOk();
         $this->get("/issues/$mask->id")->assertForbidden();
         $this->get("/issues/$mask->id/gate-pass")->assertForbidden();

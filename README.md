@@ -46,6 +46,11 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 
 - The **role** decides what a person may do. The **departments** decide which items they may do it with.
 - A person can be limited further to some items of the department.
+- Every item line has its own **VR number**: goods received get it when saved, goods sent when they are approved. Numbers are never used twice.
+- New goods always need the party, bill number and bill date. **Goods received > Grid like Excel** is for typing or pasting many lines at once.
+- **Goods received > Only where the party or bill is missing** lists old entries that still need these details.
+- Goods sent show who issued them and who reviewed them. Every report can run from one date to another.
+- The box at the top finds a VR number, gate pass, bill or item. **Help** opens the guide in the language on the screen; its texts are in `resources/help`.
 - **Reports > Excel sheet report** shows the old workbook tab by tab and downloads all its sheets in one Excel file.
 - An entry with items of two departments is visible to both, but only someone with both departments (or the admin) can change, approve, dispatch or cancel it.
 - After an update from version 1, only the admin has departments. Everyone else sees no goods until the admin chooses their departments under **Users**.

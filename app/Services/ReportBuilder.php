@@ -41,10 +41,10 @@ class ReportBuilder
     public static function dimensions(): array
     {
         return [
-            'item' => __('Item'), 'category' => __('Category'), 'department' => __('Department'),
+            'vr' => __('VR no.'), 'item' => __('Item'), 'category' => __('Category'), 'department' => __('Department'),
             'destination' => __('Destination'), 'dest_type' => __('Type of destination'), 'district' => __('District'),
-            'person' => __('Person'), 'supplier' => __('Supplier'), 'vehicle' => __('Vehicle'), 'driver' => __('Driver'),
-            'dispatch' => __('Dispatch status'), 'entered_by' => __('Entered by'),
+            'person' => __('Person'), 'supplier' => __('Party / supplier'), 'vehicle' => __('Vehicle'), 'driver' => __('Driver'),
+            'dispatch' => __('Dispatch status'), 'entered_by' => __('Issued / entered by'), 'reviewed_by' => __('Reviewed by'),
             'fy' => __('Financial year'), 'quarter' => __('Quarter'), 'month' => __('Month'), 'day' => __('Date'),
         ];
     }
@@ -78,8 +78,9 @@ class ReportBuilder
             'department' => [__('Department report'), ['rows' => ['department', 'item'], 'measures' => ['received', 'sent', 'value'], 'chart' => 'none']],
             'supplier' => [__('Received from each supplier'), ['rows' => ['supplier', 'item'], 'measures' => ['received'], 'chart' => 'none']],
             'person' => [__('Person by item'), ['rows' => ['person'], 'col' => 'item', 'measures' => ['sent'], 'chart' => 'none']],
+            'reviewer' => [__('Issued by and reviewed by'), ['rows' => ['entered_by', 'reviewed_by'], 'measures' => ['entries', 'sent'], 'chart' => 'none']],
             'vehicle' => [__('Vehicle and driver trips'), ['rows' => ['vehicle', 'driver'], 'measures' => ['entries', 'sent'], 'chart' => 'none']],
-            'daily' => [__('Daily register'), ['rows' => ['day', 'destination', 'item'], 'measures' => ['received', 'sent'], 'chart' => 'none']],
+            'daily' => [__('Daily register'), ['rows' => ['day', 'vr', 'item'], 'measures' => ['received', 'sent'], 'chart' => 'none']],
         ];
         foreach ($p as &$x) {
             $x[1]['measures'] = array_values(array_intersect($x[1]['measures'], array_keys($this->measures())));
@@ -115,7 +116,7 @@ class ReportBuilder
         $c = $this->clean($config);
         $measures = array_intersect_key($this->measures(), array_flip($c['measures']));
         $dims = array_filter([...$c['rows'], $c['col']]);
-        if ($c['fy'] && $fy = FinancialYear::find($c['fy'])) {
+        if ($c['fy'] && ! $c['from'] && ! $c['to'] && $fy = FinancialYear::find($c['fy'])) {
             [$c['from'], $c['to']] = [$fy->starts_on->toDateString(), $fy->ends_on->toDateString()];
         }
 
@@ -335,7 +336,7 @@ class ReportBuilder
                 'item' => Item::with('category')->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order])->mapWithKeys(fn ($x) => [$x->id => $x->name])->all(),
                 'category' => ItemCategory::orderBy('sort_order')->get()->mapWithKeys(fn ($x) => [$x->id => $x->name])->all(),
                 'department' => $by(Department::class), 'destination' => $by(Destination::class), 'person' => $by(Person::class), 'supplier' => $by(Supplier::class),
-                'vehicle' => $by(Vehicle::class), 'driver' => $by(Driver::class), 'entered_by' => User::pluck('name', 'id')->all(),
+                'vehicle' => $by(Vehicle::class), 'driver' => $by(Driver::class), 'entered_by', 'reviewed_by' => User::pluck('name', 'id')->all(),
                 'dest_type' => collect(Destination::TYPES)->mapWithKeys(fn ($t) => [$t => __("place.$t")])->all(),
                 'dispatch' => collect(\App\Models\Issue::DISPATCH)->mapWithKeys(fn ($t) => [$t => __("dispatch.$t")])->all(),
                 default => [],
@@ -363,6 +364,9 @@ class ReportBuilder
     {
         if (in_array($d, self::TIME, true)) {
             return fn (string $k) => $k === '' ? '9' : $k;
+        }
+        if ($d === 'vr') {
+            return fn (string $k) => $k === '' ? PHP_INT_MAX : (int) $k;
         }
         if (in_array($d, ['item', 'category', 'dispatch', 'dest_type'], true)) {
             $rank = array_flip(array_map('strval', array_keys($names)));
@@ -400,22 +404,22 @@ class ReportBuilder
 
             return ['day' => $day, 'month' => substr($day, 0, 7), 'fy' => $fy, 'quarter' => $fy.'-'.(intdiv(($m + 8) % 12, 3) + 1)];
         };
-        $base = fn ($r) => ['item' => $r->item_id, 'category' => $r->category_id, 'department' => $r->department_id, 'destination' => $r->destination_id, 'dest_type' => $r->ptype,
+        $base = fn ($r) => ['vr' => $r->vr_no, 'item' => $r->item_id, 'category' => $r->category_id, 'department' => $r->department_id, 'destination' => $r->destination_id, 'dest_type' => $r->ptype,
             'district' => $r->district, 'entered_by' => $r->created_by, 'unit' => $r->unit];
-        $cols = ['d.id', 'l.item_id', 'l.quantity', 'x.category_id', 'x.unit', 'd.department_id', 'd.destination_id', 'd.created_by', 'p.type as ptype', 'p.district'];
+        $cols = ['l.vr_no', 'd.id', 'l.item_id', 'l.quantity', 'x.category_id', 'x.unit', 'd.department_id', 'd.destination_id', 'd.created_by', 'p.type as ptype', 'p.district'];
 
         // A supplier belongs only to goods received, so that filter leaves goods sent out.
         if (! $c['suppliers'] && array_intersect_key($need, array_flip(['sent', 'net', 'value', 'entries']))) {
             $q = $common(DB::table('issue_lines as l')->join('issues as d', 'd.id', '=', 'l.issue_id')->where('d.status', 'approved'), 'issued_on')
                 ->when($c['people'], fn ($q, $v) => $q->where(fn ($q) => $q->whereIn('d.requested_by', $v)->orWhere(fn ($q) => $q->whereNull('d.requested_by')->whereIn('d.received_by', $v))))
-                ->select([...$cols, 'd.issued_on', 'd.requested_by', 'd.received_by', 'd.vehicle_id', 'd.driver_id', 'd.dispatch_status']);
+                ->select([...$cols, 'd.issued_on', 'd.requested_by', 'd.received_by', 'd.vehicle_id', 'd.driver_id', 'd.dispatch_status', 'd.approved_by', 'd.import_batch_id']);
             foreach ($q->cursor() as $r) {
                 $t = $time($r->issued_on);
                 $rate = $rates[$r->item_id][$years[$t['fy']]?->id ?? 0] ?? null;
                 if ($rate === null && isset($need['value'])) {
                     $this->unrated[$items[$r->item_id]->name] = true;
                 }
-                yield $base($r) + $t + ['doc' => 'i'.$r->id, 'person' => $r->requested_by ?? $r->received_by, 'vehicle' => $r->vehicle_id, 'driver' => $r->driver_id, 'dispatch' => $r->dispatch_status,
+                yield $base($r) + $t + ['doc' => 'i'.$r->id, 'person' => $r->requested_by ?? $r->received_by, 'vehicle' => $r->vehicle_id, 'driver' => $r->driver_id, 'dispatch' => $r->dispatch_status, 'reviewed_by' => $r->import_batch_id ? null : $r->approved_by,
                     'sent' => (float) $r->quantity, 'net' => (float) $r->quantity, 'value' => $rate === null ? null : round($r->quantity * $rate, 2)];
             }
         }

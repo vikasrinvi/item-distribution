@@ -8,7 +8,7 @@ class ReceiptLine extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['receipt_id', 'item_id', 'cartons', 'quantity'];
+    protected $fillable = ['receipt_id', 'item_id', 'cartons', 'quantity', 'remark'];
 
     protected $casts = ['cartons' => 'float', 'quantity' => 'float'];
 

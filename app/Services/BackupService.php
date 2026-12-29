@@ -134,6 +134,7 @@ class BackupService
                     $rows && DB::table($table)->insert($rows);
                 }
                 $old && \App\Models\Department::fillEntries();
+                Vouchers::fill();
             });
         } finally {
             Schema::enableForeignKeyConstraints();

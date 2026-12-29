@@ -33,6 +33,8 @@ class BuilderController extends Controller
             } else {
                 [$title, $base] = $presets[$request->input('preset')] ?? $presets['month'];
             }
+            // A year in the link replaces saved dates, and the other way round.
+            $base = $request->filled('fy') ? ['from' => null, 'to' => null] + $base : ($request->hasAny('from', 'to') ? ['fy' => null] + $base : $base);
             $config += $base; // a year or date given in the link still applies
         }
         // Ready-made and shared reports are for everyone who may see reports; own choices need the build permission.

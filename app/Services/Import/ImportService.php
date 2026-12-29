@@ -119,7 +119,7 @@ class ImportService
                 if (is_string($x) && str_starts_with($x, '=')) {
                     $x = $cell->getOldCalculatedValue();
                 }
-                $v[$f] = $f === 'date' && is_numeric($x) && $x > 20000 ? XlsDate::excelToDateTimeObject($x)->format('d-m-Y') : trim((string) $x);
+                $v[$f] = in_array($f, ['date', 'bill_date'], true) && is_numeric($x) && $x > 20000 ? XlsDate::excelToDateTimeObject($x)->format('d-m-Y') : trim((string) $x);
             }
             $status = $v['_status'] ?? '';
             unset($v['_status']);
@@ -198,12 +198,16 @@ class ImportService
             }
         } else {
             $p['invoice'] = $v['invoice'] ?? null;
+            $p['bill_date'] = $this->date($v['bill_date'] ?? '');
             $p['type'] = 'purchase';
             foreach (Receipt::TYPES as $k) {
                 if (in_array(Templates::norm($v['type'] ?? ''), [$k, Templates::norm(__("receipt.$k", [], 'en')), Templates::norm(__("receipt.$k", [], 'hi'))], true)) {
                     $p['type'] = $k;
                 }
             }
+        }
+        if ($type === 'receipts' && $p['type'] === 'purchase' && ! ($p['invoice'] && $p['bill_date'] && $p['supplier'])) {
+            $bad[] = ['check', ['Party, bill number or bill date is missing.', []]];
         }
         if ($date && $item && is_numeric($q) && $this->alreadyThere($type, $p)) {
             $bad[] = ['skip', ['The same entry is already in the register, so it is left out.', []]];
@@ -217,7 +221,7 @@ class ImportService
         $issue = $type === 'issues';
         $q = $issue
             ? Issue::whereDate('issued_on', $p['date'])->whereIn('status', ['submitted', 'approved'])->whereHas('destination', fn ($d) => $d->where('name_en', $p['destination']))
-            : Receipt::whereDate('received_on', $p['date'])->where('status', 'posted');
+            : Receipt::whereDate('received_on', $p['date'])->where('status', 'posted')->when($p['invoice'] ?? null, fn ($q, $no) => $q->where(fn ($q) => $q->where('invoice_no', $no)->orWhereNull('invoice_no')));
 
         return $q->whereHas('lines', fn ($l) => $l->where('item_id', $p['item_id'])->where('quantity', $p['quantity']))->exists();
     }
@@ -360,7 +364,7 @@ class ImportService
             if ($batch->type === 'receipts') {
                 $this->stock->createReceipt([
                     'received_on' => $p['date'], 'type' => $p['type'], 'supplier_id' => $this->link(Supplier::class, $p['supplier']), 'destination_id' => $this->place($p['destination']),
-                    'invoice_no' => $p['invoice'] ?: null, 'remark' => $p['remark'] ?: null, 'created_by' => $userId, 'import_batch_id' => $batch->id,
+                    'invoice_no' => $p['invoice'] ?: null, 'bill_date' => $p['bill_date'] ?? null, 'remark' => $p['remark'] ?: null, 'created_by' => $userId, 'import_batch_id' => $batch->id,
                 ], $lines);
             } else {
                 $this->postIssue($batch, $p, $lines, $p, $userId, null, true);

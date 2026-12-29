@@ -41,10 +41,12 @@ class DataController extends Controller
         @set_time_limit(300);
         $xls = $request->input('type') === 'xls';
         $path = tempnam(sys_get_temp_dir(), 'sht');
-        $book = $sheets->build($request->user());
+        $f = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'type' => 'nullable|string']);
+        $book = $sheets->build($request->user(), $f['from'] ?? null, $f['to'] ?? null, $request->boolean('vr'));
+        $period = ($f['from'] ?? null ? ' from '.$f['from'] : '').($f['to'] ?? null ? ' to '.$f['to'] : '') ?: ' '.now()->format('Y-m-d');
         ($xls ? new Xls($book) : new Xlsx($book))->save($path);
 
-        return response()->download($path, 'FREE CLOTH DISTRIBUTION GIFT DETAILS '.now()->format('Y-m-d').($xls ? '.xls' : '.xlsx'))->deleteFileAfterSend();
+        return response()->download($path, 'FREE CLOTH DISTRIBUTION GIFT DETAILS'.$period.($xls ? '.xls' : '.xlsx'))->deleteFileAfterSend();
     }
 
     public function index(Request $request, BackupService $backups)
@@ -64,7 +66,7 @@ class DataController extends Controller
         $t = Templates::table($type);
         $tabs = [$t];
         if (in_array($type, ['receipts', 'issues'], true)) {
-            $names = (new Table(__('Names to use')))->column('item', __('Item'))->column('place', __('Destination'))->column('person', __('Person'))->column('supplier', __('Supplier'));
+            $names = (new Table(__('Names to use')))->column('item', __('Item'))->column('place', __('Destination'))->column('person', __('Person'))->column('supplier', __('Party / supplier'));
             $cols = ['item' => Item::visibleTo(auth()->user())->active()->orderBy('category_id')->orderBy('sort_order')->get(), 'place' => Destination::active()->get()->sortBy('name')->values(), 'person' => Person::active()->get()->sortBy('name')->values(), 'supplier' => Supplier::active()->get()->sortBy('name')->values()];
             for ($i = 0; $i < max(array_map('count', $cols)); $i++) {
                 $names->row(array_map(fn ($c) => isset($c[$i]) ? $c[$i]->name : null, $cols));
@@ -85,21 +87,21 @@ class DataController extends Controller
         $me = $request->user();
         $ids = $me->itemIds();
         $lines = ['lines' => fn ($l) => $l->when($ids !== null, fn ($l) => $l->whereIn('item_id', $ids))->with('item')];
-        $receipts = Templates::table('receipts')->column('status', __('Status'));
+        $receipts = Templates::table('receipts')->column('vr', __('VR no.'))->column('status', __('Status'));
         foreach (Receipt::visibleTo($me)->with($lines + ['supplier' => fn ($q) => $q, 'destination' => fn ($q) => $q])->orderBy('received_on')->orderBy('id')->get() as $r) {
             foreach ($r->lines as $l) {
-                $receipts->row(['date' => $r->received_on, 'item' => $l->item->name, 'quantity' => $l->quantity, 'type' => __('receipt.'.$r->type), 'supplier' => $r->supplier?->name, 'destination' => $r->destination?->name, 'invoice' => $r->invoice_no, 'remark' => $r->remark, 'status' => __('status.'.$r->status)]);
+                $receipts->row(['vr' => $l->vr_no, 'bill_date' => $r->bill_date, 'date' => $r->received_on, 'item' => $l->item->name, 'quantity' => $l->quantity, 'type' => __('receipt.'.$r->type), 'supplier' => $r->supplier?->name, 'destination' => $r->destination?->name, 'invoice' => $r->invoice_no, 'remark' => $l->remark ?: $r->remark, 'status' => __('status.'.$r->status)]);
             }
         }
-        $issues = Templates::table('issues')->column('no', __('Gate pass number'))->column('status', __('Status'));
-        foreach (Issue::visibleTo($me)->with($lines + array_fill_keys(['destination', 'requester', 'receiver'], fn ($q) => $q))->orderBy('issued_on')->orderBy('id')->get() as $i) {
+        $issues = Templates::table('issues')->column('vr', __('VR no.'))->column('by', __('Issued by'))->column('review', __('Reviewed by'))->column('no', __('Gate pass number'))->column('status', __('Status'));
+        foreach (Issue::visibleTo($me)->with($lines + array_fill_keys(['destination', 'requester', 'receiver', 'creator', 'approver'], fn ($q) => $q))->orderBy('issued_on')->orderBy('id')->get() as $i) {
             foreach ($i->lines as $l) {
-                $issues->row(['date' => $i->issued_on, 'destination' => $i->destination->name, 'item' => $l->item->name, 'quantity' => $l->quantity, 'requested_by' => $i->requester?->name, 'received_by' => $i->receiver?->name, 'remark' => $i->remark, 'no' => $i->gate_pass_no, 'status' => __('status.'.$i->status)]);
+                $issues->row(['vr' => $l->vr_no, 'by' => $i->issuedBy(), 'review' => $i->reviewedBy(), 'date' => $i->issued_on, 'destination' => $i->destination->name, 'item' => $l->item->name, 'quantity' => $l->quantity, 'requested_by' => $i->requester?->name, 'received_by' => $i->receiver?->name, 'remark' => $i->remark, 'no' => $i->gate_pass_no, 'status' => __('status.'.$i->status)]);
             }
         }
-        $corrections = (new Table(__('Stock corrections')))->column('date', __('Date'), 'date')->column('item', __('Item'))->column('system', __('In the register'), 'qty')->column('counted', __('Counted'), 'qty')->column('diff', __('Difference'), 'qty')->column('reason', __('Reason'))->column('status', __('Status'));
+        $corrections = (new Table(__('Stock corrections')))->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('item', __('Item'))->column('system', __('In the register'), 'qty')->column('counted', __('Counted'), 'qty')->column('diff', __('Difference'), 'qty')->column('reason', __('Reason'))->column('status', __('Status'));
         foreach (StockCorrection::with('item')->when($ids !== null, fn ($q) => $q->whereIn('item_id', $ids))->orderBy('id')->get() as $c) {
-            $corrections->row(['date' => $c->corrected_on, 'item' => $c->item->name, 'system' => $c->system_quantity, 'counted' => $c->counted_quantity, 'diff' => $c->quantity, 'reason' => $c->reason, 'status' => __('status.'.$c->status)]);
+            $corrections->row(['vr' => $c->vr_no, 'date' => $c->corrected_on, 'item' => $c->item->name, 'system' => $c->system_quantity, 'counted' => $c->counted_quantity, 'diff' => $c->quantity, 'reason' => $c->reason, 'status' => __('status.'.$c->status)]);
         }
         $years = FinancialYear::orderBy('starts_on')->get();
         $rates = (new Table(__('Rates')))->column('item', __('Item'));

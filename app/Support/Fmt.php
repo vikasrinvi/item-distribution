@@ -30,6 +30,12 @@ class Fmt
         return self::group($i).($d === '00' ? '' : '.'.$d);
     }
 
+    /** VR numbers of an entry's lines for one table cell. */
+    public static function vrs($lines): string
+    {
+        return collect($lines)->pluck('vr_no')->filter()->join(', ');
+    }
+
     public static function date($d): string
     {
         return $d ? \Illuminate\Support\Carbon::parse($d)->format('d-m-Y') : '';

@@ -9,10 +9,12 @@ use Illuminate\Http\Request;
 
 class CorrectionController extends Controller
 {
-    public function index(StockService $stock)
+    public function index(Request $request, StockService $stock)
     {
+        $vr = FindController::number($request->input('vr'));
+
         return view('stock.corrections', ['items' => Item::with('category')->visibleTo(auth()->user())->active()->where('is_stock_tracked', true)->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order]),
-            'balances' => $stock->balances(), 'corrections' => StockCorrection::with('item', 'creator', 'approver')->when(auth()->user()->itemIds() !== null, fn ($q) => $q->whereIn('item_id', auth()->user()->itemIds()))->latest('id')->paginate(30)]);
+            'balances' => $stock->balances(), 'corrections' => StockCorrection::with('item', 'creator', 'approver')->when(auth()->user()->itemIds() !== null, fn ($q) => $q->whereIn('item_id', auth()->user()->itemIds()))->when($vr, fn ($q) => $q->where('vr_no', $vr))->latest('id')->paginate(30)->withQueryString()]);
     }
 
     public function store(Request $request, StockService $stock)

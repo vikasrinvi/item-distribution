@@ -1,1 +1,1 @@
-{{ $doc->lines->map(fn ($l) => $l->item->name.' '.\App\Support\Fmt::qty($l->quantity))->join(', ') }}
+@foreach($doc->lines as $l)<span class="ln">@if($l->vr_no)<span class="vr">VR {{ $l->vr_no }}</span> @endif{{ $l->item->name }} {{ \App\Support\Fmt::qty($l->quantity) }}@if(! $loop->last),@endif</span> @endforeach

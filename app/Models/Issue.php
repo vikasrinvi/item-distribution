@@ -50,6 +50,22 @@ class Issue extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    /** Entries brought in from a file were not typed by the person who imported them. */
+    public function issuedBy(): ?string
+    {
+        return $this->import_batch_id ? __('Imported by :name', ['name' => $this->creator?->name]) : $this->creator?->name;
+    }
+
+    /** The person who checked and approved it; the old register did not record one. */
+    public function reviewedBy(): ?string
+    {
+        if ($this->import_batch_id) {
+            return __('Not recorded');
+        }
+
+        return in_array($this->status, ['approved', 'cancelled'], true) ? $this->approver?->name : null;
+    }
+
     public function canceller()
     {
         return $this->belongsTo(User::class, 'cancelled_by');

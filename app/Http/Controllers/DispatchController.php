@@ -17,20 +17,21 @@ class DispatchController extends Controller
 {
     public function index(Request $request, Exporter $exporter)
     {
-        $f = $request->validate(['status' => ['nullable', Rule::in([...Issue::DISPATCH, 'all'])], 'from' => 'nullable|date', 'to' => 'nullable|date', 'vehicle' => 'nullable|integer', 'driver' => 'nullable|integer', 'format' => 'nullable|string']);
-        $status = $f['status'] ?? 'pending';
+        $f = $request->validate(['vr' => 'nullable|string|max:30', 'status' => ['nullable', Rule::in([...Issue::DISPATCH, 'all'])], 'from' => 'nullable|date', 'to' => 'nullable|date', 'vehicle' => 'nullable|integer', 'driver' => 'nullable|integer', 'format' => 'nullable|string']);
+        $status = $f['status'] ?? (empty($f['vr']) ? 'pending' : 'all');
         $base = Issue::visibleTo($request->user())->where('status', 'approved')->whereNotNull('dispatch_status');
         $counts = (clone $base)->groupBy('dispatch_status')->selectRaw('dispatch_status s, COUNT(*) n')->pluck('n', 's');
         $q = $base->with('lines.item', 'destination', 'receiver', 'vehicle', 'driver')
+            ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('vr_no', FindController::number($v) ?? 0)))
             ->when($status !== 'all', fn ($q) => $q->where('dispatch_status', $status))
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))
             ->when($f['vehicle'] ?? null, fn ($q, $v) => $q->where('vehicle_id', $v))->when($f['driver'] ?? null, fn ($q, $v) => $q->where('driver_id', $v))
             ->orderBy('issued_on', $status === 'pending' ? 'asc' : 'desc')->orderByDesc('id');
         if ($format = $f['format'] ?? null) {
-            $t = (new Table(__('Dispatch and delivery'), '', 'dispatch'))->column('no', __('Gate pass number'))->column('date', __('Date'), 'date')->column('dest', __('Destination'))->column('items', __('Items'))
+            $t = (new Table(__('Dispatch and delivery'), '', 'dispatch'))->column('no', __('Gate pass number'))->column('date', __('Date'), 'date')->column('dest', __('Destination'))->column('vr', __('VR no.'))->column('items', __('Items'))
                 ->column('vehicle', __('Vehicle'))->column('driver', __('Driver'))->column('out', __('Dispatched on'), 'date')->column('in', __('Delivered on'), 'date')->column('status', __('Status'))->column('note', __('Remark'));
             foreach ($q->get() as $i) {
-                $t->row(['no' => $i->gate_pass_no, 'date' => $i->issued_on, 'dest' => $i->destination->name, 'items' => $i->lines->map(fn ($l) => $l->item->name.' '.Fmt::qty($l->quantity))->join(', '),
+                $t->row(['no' => $i->gate_pass_no, 'date' => $i->issued_on, 'dest' => $i->destination->name, 'vr' => Fmt::vrs($i->lines), 'items' => $i->lines->map(fn ($l) => $l->item->name.' '.Fmt::qty($l->quantity))->join(', '),
                     'vehicle' => $i->vehicle?->name, 'driver' => $i->driver?->name, 'out' => $i->dispatched_on, 'in' => $i->delivered_on, 'status' => __('dispatch.'.$i->dispatch_status), 'note' => $i->delivery_note]);
             }
 

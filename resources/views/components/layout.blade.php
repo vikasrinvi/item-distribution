@@ -14,6 +14,8 @@
 <body class="{{ $u?->isWorker() ? 'worker' : '' }}">
 <header class="top"><div class="top-in">
   <a class="brand" href="{{ route('home') }}">{{ __('Cloth Distribution') }}</a>
+  @if($u && ! $u->must_change_password)<form class="find" action="{{ route('find') }}" role="search"><label for="q" class="sr">{{ __('Search') }}</label><input id="q" type="search" name="q" value="{{ request()->routeIs('find') ? request('q') : '' }}" maxlength="100" placeholder="{{ $office ? __('VR no., bill, gate pass or item') : __('VR no. or item') }}"><button class="btn small">{{ __('Search') }}</button></form>
+  <a class="btn small help" href="{{ route('help') }}#{{ \App\Support\Help::topicFor() }}"><span aria-hidden="true">?</span> {{ __('Help') }}</a>@endif
   @auth<span class="who">{{ $u->name }} <small>{{ $u->role?->name }}</small></span>@endauth
   <form method="post" class="lang" action="{{ route('language', 'en') }}" aria-label="{{ __('Language') }}">@csrf
     <button formaction="{{ route('language', 'hi') }}" lang="hi" aria-pressed="{{ app()->getLocale() === 'hi' ? 'true' : 'false' }}">हिन्दी</button>

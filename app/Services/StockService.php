@@ -36,6 +36,7 @@ class StockService
             $receipt = Receipt::create($data + ['status' => 'posted', 'department_id' => Receipt::departmentFor($lines, auth()->user())]);
             $receipt->lines()->createMany($lines);
             $this->post('receipt', $receipt->id, $data['received_on'], $lines, 1);
+            Vouchers::give('receipt_lines', 'receipt_id', $receipt->id);
 
             return $receipt;
         }, 10);
@@ -99,6 +100,7 @@ class StockService
                 'gate_pass_no' => $numbered ? $this->nextGatePass() : $issue->gate_pass_no,
                 'dispatch_status' => $numbered ? 'pending' : null,
             ]);
+            Vouchers::give('issue_lines', 'issue_id', $issue->id);
 
             return $issue;
         }, 10);
@@ -144,6 +146,7 @@ class StockService
                 $this->post('correction', $c->id, $c->corrected_on, [['item_id' => $c->item_id, 'quantity' => $c->quantity]], 1);
             }
             $c->update(['status' => 'approved', 'approved_by' => $userId]);
+            Vouchers::giveCount($c->id);
         }, 10);
     }
 

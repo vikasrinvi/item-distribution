@@ -35,13 +35,21 @@ class SheetExporter
     /** @var Collection<int, array> every movement: date, code, in, out, cartons, doc */
     private Collection $moves;
 
+    private ?string $from = null;
+
+    private ?string $to = null;
+
+    /** Write VR numbers in notes on the date cells, so the layout stays the same. */
+    private bool $vr = false;
+
     /** code => item */
     private Collection $items;
 
-    public function build(?User $user): Spreadsheet
+    public function build(?User $user, ?string $from = null, ?string $to = null, bool $vr = false): Spreadsheet
     {
         $ids = $user?->itemIds();
         $this->items = Item::with('category')->visibleTo($user)->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order])->keyBy(fn ($i) => $i->code ?? 'new'.$i->id);
+        [$this->from, $this->to, $this->vr] = [$from, $to, $vr];
         $this->load($ids);
         $this->book = new Spreadsheet();
         $this->book->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
@@ -82,7 +90,10 @@ class SheetExporter
             $q = [];
             foreach ($lines as $l) {
                 if (isset($code[$l->item_id])) {
-                    $q[$code[$l->item_id]] = ['q' => $l->quantity, 'c' => $l->cartons];
+                    // The same item may stand on two lines of one bill.
+                    $k = $code[$l->item_id];
+                    $old = $q[$k] ?? ['q' => 0, 'c' => 0];
+                    $q[$k] = ['q' => round($old['q'] + $l->quantity, 2), 'c' => $old['c'] === null || $l->cartons === null ? null : $old['c'] + $l->cartons, 'v' => [...$old['v'] ?? [], $l->vr_no ?? null]];
                 }
             }
             $q && $m[] = $base + ['side' => $side, 'lines' => $q];
@@ -97,10 +108,42 @@ class SheetExporter
                 'who' => $who, 'remark' => trim((string) $i->remark) ?: trim($who.' '.$i->destination->name_en)], 'out');
         }
         foreach (StockCorrection::where('status', 'approved')->where('quantity', '!=', 0)->get() as $c) {
-            $add([(object) ['item_id' => $c->item_id, 'quantity' => abs($c->quantity), 'cartons' => null]], ['date' => $c->corrected_on->toDateString(), 'id' => $c->id, 'type' => 'count', 'invoice' => null,
+            $add([(object) ['vr_no' => $c->vr_no, 'item_id' => $c->item_id, 'quantity' => abs($c->quantity), 'cartons' => null]], ['date' => $c->corrected_on->toDateString(), 'id' => $c->id, 'type' => 'count', 'invoice' => null,
                 'gate' => null, 'place' => null, 'remark' => 'Stock count: '.$c->reason], $c->quantity > 0 ? 'in' : 'out');
         }
+        $m = $this->inPeriod($m);
         $this->moves = collect($m)->sortBy(fn ($x) => [$x['date'], $x['side'] === 'out', $x['id']])->values();
+    }
+
+    /** Keeps the chosen dates; what was in stock before them becomes one opening line. */
+    private function inPeriod(array $m): array
+    {
+        if ($this->to) {
+            $m = array_filter($m, fn ($x) => $x['date'] <= $this->to);
+        }
+        if (! $this->from) {
+            return $m;
+        }
+        $open = [];
+        foreach ($m as $k => $x) {
+            if ($x['date'] >= $this->from) {
+                continue;
+            }
+            foreach ($x['lines'] as $code => $l) {
+                if ($this->items[$code]->is_stock_tracked) {
+                    $open[$code] = round(($open[$code] ?? 0) + ($x['side'] === 'in' ? 1 : -1) * $l['q'], 2);
+                }
+            }
+            unset($m[$k]);
+        }
+        foreach (array_filter($open) as $code => $q) {
+            $lines[$code] = ['q' => $q, 'c' => null];
+        }
+        if (isset($lines)) {
+            $m[] = ['date' => $this->from, 'id' => 0, 'type' => 'opening', 'invoice' => null, 'gate' => null, 'place' => null, 'remark' => 'Opening balance', 'side' => 'in', 'lines' => $lines];
+        }
+
+        return $m;
     }
 
     /** Movements that have at least one of the items. */
@@ -144,6 +187,16 @@ class SheetExporter
     {
         $s->setCellValue([$c, $r], XlsDate::PHPToExcel(new \DateTime($date)));
         $s->getStyle([$c, $r])->getNumberFormat()->setFormatCode($format);
+    }
+
+    private function number(Worksheet $s, int $c, int $r, array $m, array $codes): void
+    {
+        $n = array_filter(array_merge(...array_values(array_map(fn ($l) => $l['v'] ?? [], array_intersect_key($m['lines'], array_flip($codes)))) ?: [[]]));
+        if (! $this->vr || ! $n) {
+            return;
+        }
+        $text = $s->getComment([$c, $r])->getText();
+        $text->createText(($text->getPlainText() === '' ? '' : "\n").'VR '.implode(', ', $n));
     }
 
     private function box(Worksheet $s, string $range, bool $centre = true): void
@@ -208,6 +261,7 @@ class SheetExporter
                 if ($note) {
                     $s->getComment([$c0, $r])->getText()->createText($note);
                 }
+                $this->number($s, $c0, $r, $m, $codes);
                 $end[$side] = $r++;
             }
         }
@@ -272,6 +326,7 @@ class SheetExporter
             $in = $m['side'] === 'in';
             $this->put($s, $c, $r, ++$n);
             $this->day($s, $c + ($in ? 1 : 3), $r, $m['date']);
+            $this->number($s, $c + ($in ? 1 : 3), $r, $m, [$code]);
             $this->put($s, $c + ($in ? 2 : 4), $r, $m['lines'][$code]['q']);
             // The balance is written the way each tab of the workbook writes it.
             [$got, $gave, $was] = [$L(2).$r, $L(4).$r, $L(5).$prev];
@@ -346,6 +401,7 @@ class SheetExporter
             }
             $fy = $y;
             $this->day($s, 1, $r, $m['date']);
+            $this->number($s, 1, $r, $m, $codes);
             foreach ($cells($m, $r) as $c => $v) {
                 is_array($v) ? $this->say($s, $c, $r, $v['say']) : $this->put($s, $c, $r, $v);
             }
@@ -389,6 +445,7 @@ class SheetExporter
         $r = 6;
         foreach ($this->of(['ayush_kwath', ...array_values($track)], 'out') as $m) {
             $this->day($s, 1, $r, $m['date']);
+            $this->number($s, 1, $r, $m, ['ayush_kwath', ...array_values($track)]);
             $this->say($s, 2, $r, mb_strtoupper((string) $m['place']));
             isset($m['lines']['ayush_kwath']) && $this->put($s, 3, $r, $m['lines']['ayush_kwath']['c'] ?? round($m['lines']['ayush_kwath']['q'] / $pack, 2));
             foreach ($track as $c => $code) {
@@ -421,6 +478,7 @@ class SheetExporter
         $r = 3;
         foreach ($this->of($codes, 'in')->sortBy(fn ($m) => $m['type'] !== 'opening') as $m) {
             $this->day($s, 1, $r, $m['date']);
+            $this->number($s, 1, $r, $m, $codes);
             $this->say($s, 2, $r, $m['type'] === 'opening' ? 'Balance Stock' : ($m['invoice'] ?: $m['remark']));
             $this->put($s, 3, $r, $m['lines']['blanket_plain']['q'] ?? null);
             $this->put($s, 4, $r, $m['lines']['blanket_printed']['q'] ?? null);
@@ -436,6 +494,7 @@ class SheetExporter
         $out = $this->of($codes, 'out');
         foreach ($out as $m) {
             $this->day($s, 6, $o, $m['date']);
+            $this->number($s, 6, $o, $m, $codes);
             $this->put($s, 7, $o, $m['lines']['blanket_plain']['q'] ?? null);
             $this->put($s, 8, $o, $m['lines']['blanket_printed']['q'] ?? null);
             $this->put($s, 9, $o, $m['gate']);
@@ -461,7 +520,9 @@ class SheetExporter
         $s = $this->tab('SUMMARY', ['A' => 5.5, 'B' => 30]);
         $now = FinancialYear::nameFor(now());
         $years = [];
-        for ($y = 2023; ($n = $y.'-'.substr((string) ($y + 1), 2)) <= $now; $y++) {
+        $now = $this->to ? min($now, FinancialYear::nameFor($this->to)) : $now;
+        $first = $this->from ? min((int) $now, max(2023, (int) FinancialYear::nameFor($this->from))) : 2023;
+        for ($y = $first; ($n = $y.'-'.substr((string) ($y + 1), 2)) <= $now; $y++) {
             $years[] = $n;
         }
         $fyId = FinancialYear::pluck('id', 'name');

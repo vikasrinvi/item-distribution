@@ -21,21 +21,22 @@ class IssueController extends Controller
 
     public function index(Request $request, Exporter $exporter)
     {
-        $f = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date', 'item' => 'nullable|integer', 'destination' => 'nullable|integer', 'person' => 'nullable|integer',
+        $f = $request->validate(['vr' => 'nullable|string|max:30', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'item' => 'nullable|integer', 'destination' => 'nullable|integer', 'person' => 'nullable|integer',
             'status' => ['nullable', Rule::in(Issue::STATUSES)], 'format' => 'nullable|string']);
         $ids = $request->user()->itemIds();
-        $q = Issue::visibleTo($request->user())->with(['lines' => fn ($l) => $l->when($ids !== null, fn ($l) => $l->whereIn('item_id', $ids))->with('item'), 'destination', 'requester', 'receiver', 'creator'])
+        $q = Issue::visibleTo($request->user())->with(['lines' => fn ($l) => $l->when($ids !== null, fn ($l) => $l->whereIn('item_id', $ids))->with('item'), 'destination', 'requester', 'receiver', 'creator', 'approver'])
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))
+            ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('vr_no', FindController::number($v) ?? 0)))
             ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))->when($f['destination'] ?? null, fn ($q, $v) => $q->where('destination_id', $v))
             ->when($f['person'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('requested_by', $v)->orWhere('received_by', $v)))
             ->when($f['item'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('item_id', $v)))
             ->orderByDesc('issued_on')->orderByDesc('id');
         if ($format = $f['format'] ?? null) {
-            $t = Templates::table('issues')->column('no', __('Gate pass number'))->column('status', __('Status'))->column('by', __('Entered by'));
+            $t = Templates::table('issues')->column('vr', __('VR no.'))->column('no', __('Gate pass number'))->column('status', __('Status'))->column('by', __('Issued by'))->column('review', __('Reviewed by'));
             foreach ($q->get() as $i) {
                 foreach ($i->lines as $l) {
                     $t->row(['date' => $i->issued_on, 'destination' => $i->destination->name, 'item' => $l->item->name, 'quantity' => $l->quantity, 'requested_by' => $i->requester?->name,
-                        'received_by' => $i->receiver?->name, 'remark' => $i->remark, 'no' => $i->gate_pass_no, 'status' => __('status.'.$i->status), 'by' => $i->creator?->name]);
+                        'received_by' => $i->receiver?->name, 'remark' => $i->remark, 'no' => $i->gate_pass_no, 'status' => __('status.'.$i->status), 'by' => $i->issuedBy(), 'vr' => $l->vr_no, 'review' => $i->reviewedBy()]);
                 }
             }
 

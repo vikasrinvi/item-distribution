@@ -12,9 +12,9 @@ class Receipt extends Model
 
     public const TYPES = ['purchase', 'return', 'opening'];
 
-    protected $fillable = ['received_on', 'type', 'supplier_id', 'destination_id', 'invoice_no', 'remark', 'attachment', 'status', 'cancel_reason', 'created_by', 'cancelled_by', 'import_batch_id', 'department_id'];
+    protected $fillable = ['received_on', 'type', 'supplier_id', 'destination_id', 'invoice_no', 'bill_date', 'remark', 'attachment', 'status', 'cancel_reason', 'created_by', 'cancelled_by', 'import_batch_id', 'department_id'];
 
-    protected $casts = ['received_on' => 'date:Y-m-d'];
+    protected $casts = ['received_on' => 'date:Y-m-d', 'bill_date' => 'date:Y-m-d'];
 
     public function lines()
     {
@@ -34,6 +34,18 @@ class Receipt extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Entries brought in from a file were not typed by the person who imported them. */
+    public function enteredBy(): ?string
+    {
+        return $this->import_batch_id ? __('Imported by :name', ['name' => $this->creator?->name]) : $this->creator?->name;
+    }
+
+    /** Bought goods must name the party and the bill; older entries may not. */
+    public function billMissing(): bool
+    {
+        return $this->type === 'purchase' && (! $this->supplier_id || ! $this->invoice_no || ! $this->bill_date);
     }
 
     public function canceller()
