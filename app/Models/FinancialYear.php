@@ -25,6 +25,17 @@ class FinancialYear extends Model
         return $y.'-'.substr((string) ($y + 1), 2);
     }
 
+    /** Every financial year between two days, with the days that fall inside: [name, first day, last day]. */
+    public static function spans(string $from, string $to): array
+    {
+        $out = [];
+        for ($y = (int) self::nameFor($from); "$y-04-01" <= $to; $y++) {
+            $out[] = [self::nameFor("$y-04-01"), max($from, "$y-04-01"), min($to, ($y + 1).'-03-31')];
+        }
+
+        return $out;
+    }
+
     public static function forDate(CarbonInterface|string $date): self
     {
         $name = self::nameFor($date);

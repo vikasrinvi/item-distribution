@@ -2,11 +2,10 @@
 <div class="head"><h1>{{ __('Goods received') }}</h1>@include('partials.download')@can('receipts.create')<a class="btn" href="{{ route('receipts.create') }}">{{ __('New entry') }}</a><a class="btn in" href="{{ route('receipts.grid') }}">{{ __('Grid like Excel') }}</a>@endcan</div>
 <form class="filters">
   <div class="vrbox"><label for="vr">{{ __('VR no.') }}</label><input id="vr" name="vr" value="{{ request('vr') }}" maxlength="30" autocomplete="off" placeholder="{{ \App\Services\Vouchers::series('in', now()->toDateString()) }}-15"></div>
-  <div><label for="from">{{ __('From date') }}</label><input id="from" type="date" name="from" value="{{ request('from') }}"></div>
-  <div><label for="to">{{ __('To date') }}</label><input id="to" type="date" name="to" value="{{ request('to') }}"></div>
+  @include('partials.dates')
   <div><label for="item">{{ __('Item') }}</label><select id="item" name="item" data-search><option value="">{{ __('All') }}</option>@foreach($items as $i)<option value="{{ $i->id }}" @selected(request('item') == $i->id)>{{ $i->name }}</option>@endforeach</select></div>
   <div><label for="sup">{{ __('Party / supplier') }}</label><select id="sup" name="supplier" data-search><option value="">{{ __('All') }}</option>@foreach($suppliers as $s)<option value="{{ $s->id }}" @selected(request('supplier') == $s->id)>{{ $s->name }}</option>@endforeach</select></div>
-  <label class="check"><input type="checkbox" name="missing" value="1" @checked(request('missing'))>{{ __('Only where the party or bill is missing') }}</label>
+  <label class="check"><input type="checkbox" name="missing" value="1" @checked(request('missing'))>{{ __('Only where the party is missing') }}</label>
   <button class="btn small">{{ __('Show') }}</button>
 </form>
 @include('partials.ranges')

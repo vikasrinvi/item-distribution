@@ -5,12 +5,12 @@ namespace Tests\Feature;
 use App\Models\ImportBatch;
 use App\Models\Issue;
 use App\Models\Item;
-use App\Models\ItemRate;
 use App\Services\BackupService;
 use App\Services\Exporter;
 use App\Services\Import\DateFixer;
 use App\Services\Import\ImportService;
 use App\Services\Import\Templates;
+use App\Services\Prices;
 use Illuminate\Http\UploadedFile;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -85,7 +85,9 @@ class ImportExportTest extends RegisterTestCase
         $b = $this->import('items', $this->sheet('items', [['name_en' => 'Umbrella', 'name_hi' => 'छाता', 'category' => 'Gifts', 'rate' => 90], ['name_en' => 'Sari', 'name_hi' => 'साड़ी', 'category' => 'Plain clothes', 'rate' => 420]]));
         $this->post("/data/import/$b->id/confirm")->assertSessionHas('done');
         $this->assertSame('छाता', Item::where('name_en', 'Umbrella')->value('name_hi'));
-        $this->assertSame(420.0, ItemRate::where('item_id', $this->item()->id)->first()->rate);
+        // A changed price counts from today; a first price for the whole year.
+        $p = new Prices;
+        $this->assertSame([400.0, 420.0, 90.0], [$p->on($this->item()->id, '2026-12-27'), $p->on($this->item()->id, '2026-12-28'), $p->on(Item::where('name_en', 'Umbrella')->value('id'), '2026-04-01')]);
     }
 
     public function test_every_export_opens(): void
@@ -147,6 +149,22 @@ class ImportExportTest extends RegisterTestCase
             app(BackupService::class)->restore($made);
             $this->assertSame(12.0, $this->stock()->balance($this->item()->id));
             $this->assertSame(4, \App\Models\User::count());
+
+            // A backup of version 2.4 has one rate per financial year and no dated prices.
+            [$sari, $coat] = [$this->item()->id, $this->item('coat')->id];
+            $years = array_map(fn ($d) => \App\Models\FinancialYear::forDate($d)->id, ['2024-05-01', '2025-05-01', '2026-05-01']);
+            $rows = [[$sari, 0, 380], [$sari, 1, 400], [$sari, 2, 400], [$coat, 0, 475]];
+            \Illuminate\Support\Facades\DB::table('item_rates')->insert(array_map(fn ($r) => ['item_id' => $r[0], 'financial_year_id' => $years[$r[1]], 'rate' => $r[2]], $rows));
+            $old = app(BackupService::class)->make('old')['file'];
+            $zip = new \ZipArchive;
+            $zip->open($old);
+            $zip->deleteName('tables/item_prices.jsonl');
+            $zip->deleteName('tables/item_price_logs.jsonl');
+            $zip->close();
+            app(BackupService::class)->restore($old);
+            unlink($old);
+            $this->assertSame([[$sari, 380.0, '2024-04-01', '2025-03-31'], [$sari, 400.0, '2025-04-01', null], [$coat, 475.0, '2024-04-01', '2025-03-31']],
+                \App\Models\ItemPrice::orderBy('id')->get()->map(fn ($p) => [$p->item_id, $p->rate, $p->from_date->toDateString(), $p->to_date?->toDateString()])->all());
         } finally {
             unlink($made);
         }

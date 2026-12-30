@@ -17,15 +17,15 @@ class Help
         'sent' => ['issues.create', 'issues.create'], 'review' => ['issues.approve', 'issues.index'], 'dispatch' => ['dispatch.view', 'dispatch.index'],
         'mistakes' => [null, 'mine'], 'stock' => ['stock.view', 'stock.index'], 'count' => ['stock.count', 'corrections.index'],
         'reports' => ['reports.view', 'reports'], 'sheet' => ['reports.view', 'reports.sheet'],
-        'lists' => [['masters.items', 'masters.people', 'masters.dispatch', 'masters.departments'], null], 'rates' => ['masters.rates', 'rates.index'],
-        'users' => ['users.manage', 'users.index'], 'data' => [['data.import', 'data.backup'], 'data.index'], 'messages' => [null, null],
+        'lists' => [['masters.items', 'masters.people', 'masters.dispatch', 'masters.departments'], null], 'rates' => ['masters.rates', 'prices.index'],
+        'users' => ['users.manage', 'users.index'], 'log' => ['activity.view', 'activity'], 'data' => [['data.import', 'data.backup'], 'data.index'], 'messages' => [null, null],
     ];
 
     /** Which topic explains which screen; the first match counts. */
     private const SCREENS = [
-        'receipts.grid*' => 'grid', 'receipts.*' => 'received', 'issues.create' => 'sent', 'issues.edit' => 'sent', 'issues.*' => 'review', 'dispatch.*' => 'dispatch', 'corrections.*' => 'count',
-        'stock.show' => 'reports', 'stock.*' => 'stock', 'reports.sheet' => 'sheet', 'reports' => 'reports', 'builder*' => 'reports', 'masters.*' => 'lists', 'rates.*' => 'rates',
-        'users.*' => 'users', 'roles.*' => 'users', 'activity' => 'users', 'data.*' => 'data', 'settings.*' => 'data', 'mine' => 'mistakes', 'find' => 'vr', 'password.*' => 'login',
+        'receipts.edit' => 'mistakes', 'issues.correct*' => 'mistakes', 'receipts.grid*' => 'grid', 'receipts.*' => 'received', 'issues.create' => 'sent', 'issues.edit' => 'sent', 'issues.*' => 'review', 'dispatch.*' => 'dispatch', 'corrections.*' => 'count',
+        'stock.show' => 'reports', 'stock.*' => 'stock', 'reports.sheet' => 'sheet', 'reports' => 'reports', 'builder*' => 'reports', 'masters.*' => 'lists', 'prices.*' => 'rates', 'years.*' => 'rates',
+        'users.*' => 'users', 'roles.*' => 'users', 'activity' => 'log', 'data.*' => 'data', 'settings.*' => 'data', 'mine' => 'mistakes', 'find' => 'vr', 'password.*' => 'login',
     ];
 
     /** @return array<string, array{title: string, why: string, steps: array, notes: array, url: ?string}> */

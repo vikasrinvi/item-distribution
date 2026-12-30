@@ -1,4 +1,5 @@
 {
+ "action.corrected": "Corrected",
  "action.created": "Added",
  "action.imported": "Imported",
  "action.merged": "Joined names",
@@ -33,6 +34,9 @@
  "place.other": "Other",
  "place.temple": "Temple",
  "place.town": "Town",
+ "price.added": "New price",
+ "price.changed": "Changed",
+ "price.removed": "Removed",
  "receipt.opening": "Opening stock",
  "receipt.purchase": "New goods",
  "receipt.return": "Returned goods",

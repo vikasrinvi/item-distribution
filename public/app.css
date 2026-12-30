@@ -237,3 +237,15 @@ tr.hit td { background: var(--wait-tint); } .vrbox { flex: 0 1 120px !important;
 @media (max-width: 960px) { .guide { grid-template-columns: minmax(0, 1fr); } .toc { position: static; max-height: none; } .flow li + li::before { display: none; } }
 @media print { .top, .toc, .btn, .flow li + li::before { display: none !important; } body { background: #fff; font-size: 11pt; } main { max-width: none; padding: 0; } .guide { display: block; } .topic { border: 0; border-top: 1px solid #000; border-radius: 0; padding: 10pt 0; break-inside: avoid; } }
 .vrbox { flex-basis: 160px !important; } .vrset { margin: 22px 0 0; padding: 14px 18px 18px; border: 1px solid var(--line); border-radius: 8px; } .vrset legend { font-weight: 700; padding: 0 6px; } .vrset .hint { margin-bottom: 10px; }
+
+[hidden] { display: none !important; }
+
+/* Goods received: category, items, quantity, then date and party */
+.steps > section { margin-top: 18px; } .steps > section:first-of-type { margin-top: 0; } .steps h2 { margin-bottom: 12px; } .steps .pick { margin-top: 0; } .steps [data-items] { margin-top: 22px; } .steps [data-items] .hint { margin-top: 10px; }
+.choosing .pick > label, .choosing .pick [data-find] { display: none; }
+.cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; } .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cats button, .chips button { position: relative; border: 2px solid #8b96b3; border-radius: 6px; background: #fff; color: var(--ink); font: 600 19px/1.25 Mukta, sans-serif; cursor: pointer; } .cats button { min-height: 64px; padding: 10px 40px 8px 16px; text-align: left; } .chips button { min-height: 50px; padding: 8px 18px 6px; }
+.cats button:hover, .chips button:hover { border-color: var(--in); } .cats button[aria-pressed=true] { border-color: var(--in); background: var(--in-tint); } .chips button[aria-pressed=true] { border-color: var(--in); background: var(--in); color: #fff; }
+.cats button:not([data-n=""])[data-n]::after { content: attr(data-n); position: absolute; right: 10px; top: 50%; transform: translateY(-50%); min-width: 26px; padding: 3px 7px 1px; border-radius: 13px; background: var(--in); color: #fff; font-size: 16px; text-align: center; }
+input.short { width: 140px; min-height: 40px; text-align: right; } .big-t { font-size: 19px; } td.wrap { overflow-wrap: anywhere; min-width: 320px; }
+.lines td { vertical-align: middle; } .lines select { min-width: 220px; } .savebar .inline { width: 100%; }

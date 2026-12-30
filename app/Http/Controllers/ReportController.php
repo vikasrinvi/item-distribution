@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 class ReportController extends Controller
 {
     /** Which filters each report uses besides the period. */
-    private const FILTERS = ['received' => ['vr', 'supplier', 'item'], 'sent' => ['vr', 'destination', 'person', 'item'], 'summary' => [], 'stock' => [], 'ledger' => ['item'], 'destinations' => ['destination', 'item'], 'people' => ['person', 'item'], 'gatepass' => ['destination']];
+    private const FILTERS = ['received' => ['vr', 'supplier', 'item'], 'sent' => ['vr', 'destination', 'person', 'item'], 'summary' => [], 'years' => ['item'], 'stock' => ['item'], 'ledger' => ['item'], 'destinations' => ['destination', 'item'], 'people' => ['person', 'item'], 'gatepass' => ['destination']];
 
     /** The old workbook on the screen, one tab at a time. */
     public function sheet(Request $request, SheetExporter $sheets)

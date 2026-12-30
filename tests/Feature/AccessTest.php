@@ -40,7 +40,7 @@ class AccessTest extends RegisterTestCase
         $this->get('/stock/'.$this->item('mask')->id)->assertForbidden();
         $this->get('/reports/ledger?item='.$this->item('mask')->id)->assertForbidden();
         $this->get('/lists/items/'.$this->item('mask')->id.'/edit')->assertForbidden();
-        $this->post('/corrections', ['item_id' => $this->item('mask')->id, 'counted_quantity' => 1, 'reason' => 'x'])->assertForbidden();
+        $this->post('/corrections', ['corrected_on' => '2026-12-28', 'item_id' => $this->item('mask')->id, 'counted_quantity' => 1, 'reason' => 'x'])->assertForbidden();
         $this->put("/dispatch/$mask->id", ['step' => 'dispatch', 'dispatched_on' => '2026-12-28'])->assertForbidden();
         foreach (['/', '/dispatch', '/reports/stock', '/reports/summary', '/reports/destinations', '/reports/gatepass', '/report-builder?preset=item_year', '/lists/items'] as $url) {
             $this->get($url)->assertOk()->assertDontSee('Mask');
@@ -65,7 +65,7 @@ class AccessTest extends RegisterTestCase
         $count = \App\Models\StockCorrection::create(['item_id' => $this->item('mask')->id, 'corrected_on' => '2026-12-28', 'system_quantity' => 1, 'counted_quantity' => 2, 'quantity' => 1, 'reason' => 'x', 'status' => 'submitted']);
         Role::named('manager')->grant([...Permissions::defaults('manager'), 'masters.rates']);
         $u = $this->person('manager', ['Clothes'], 'clothes');
-        $moves = fn () => [\App\Models\StockMovement::count(), \App\Models\ItemRate::orderBy('id')->get(['item_id', 'rate'])->toArray(), Issue::orderBy('id')->get(['destination_id', 'status', 'dispatch_status'])->toArray()];
+        $moves = fn () => [\App\Models\StockMovement::count(), \App\Models\ItemPrice::orderBy('id')->get(['item_id', 'rate', 'from_date', 'to_date'])->toArray(), Issue::orderBy('id')->get(['destination_id', 'status', 'dispatch_status'])->toArray()];
         $before = $moves();
         $this->actingAs($u);
         $fix = ['issued_on' => '2026-12-12', 'destination_id' => $this->place()->id, 'quantity' => [$this->item('sari')->id => 1]];
@@ -82,8 +82,16 @@ class AccessTest extends RegisterTestCase
 
         // Rates: only the items of the department, and never the whole year.
         $fy = \App\Models\FinancialYear::forDate(now());
-        $this->get('/rates')->assertOk()->assertSee('Sari')->assertDontSee('Printed blanket')->assertDontSee('Close this year');
-        $this->put('/rates', ['year' => $fy->id, 'rate' => [$this->item('blanket_plain')->id => 1, $this->item('mask')->id => 9]]);
+        $this->get('/prices')->assertOk()->assertSee('Sari')->assertDontSee('Printed blanket');
+        $this->get('/years')->assertOk()->assertDontSee('Close this year');
+        $this->put('/prices', ['from' => '2026-12-28', 'rate' => [$this->item('blanket_plain')->id => 1, $this->item('mask')->id => 9]])->assertForbidden();
+        $other = \App\Models\ItemPrice::where('item_id', $this->item('blanket_plain')->id)->first();
+        $this->get('/prices/'.$this->item('mask')->id)->assertForbidden();
+        $this->delete("/prices/$other->item_id/$other->id")->assertForbidden();
+        $this->put('/prices/'.$this->item()->id."/$other->id", ['rate' => 1, 'from_date' => '2026-04-01'])->assertForbidden();
+        $this->get("/receipts/$in->id/edit")->assertForbidden();
+        $this->put("/receipts/$in->id", ['received_on' => '2026-12-02'])->assertForbidden();
+        $this->put("/issues/$both->id/correct", ['issued_on' => '2026-12-12'])->assertForbidden();
         $this->post("/years/$fy->id/close")->assertForbidden();
         $this->post("/years/$fy->id/reopen", ['reason' => 'x'])->assertForbidden();
 
@@ -100,7 +108,7 @@ class AccessTest extends RegisterTestCase
         // Their own work still goes through, and the admin may change everything.
         $this->put("/lists/destinations/$new->id", ['name_en' => 'Clothes place', 'type' => $lal->type, 'is_active' => 1])->assertSessionHas('done');
         $this->put('/lists/categories/'.$this->item()->category_id, ['name_en' => 'Plain', 'is_active' => 1])->assertSessionHas('done');
-        $this->put('/rates', ['year' => $fy->id, 'rate' => [$this->item('sari')->id => 410]])->assertSessionHas('done');
+        $this->put('/prices', ['from' => '2026-12-28', 'rate' => [$this->item('sari')->id => 410]])->assertSessionHas('done');
         $this->put("/dispatch/$sari->id", ['step' => 'dispatch', 'dispatched_on' => '2026-12-28'])->assertSessionHas('done');
         $this->actingAs($this->admin);
         $this->put("/dispatch/$both->id", ['step' => 'dispatch', 'dispatched_on' => '2026-12-28'])->assertSessionHas('done');
@@ -109,7 +117,7 @@ class AccessTest extends RegisterTestCase
         $this->post("/receipts/$in->id/cancel", ['reason' => 'x'])->assertSessionHas('done');
         $count->update(['system_quantity' => $s = $this->stock()->balance($this->item('mask')->id), 'counted_quantity' => $s + 1]);
         $this->post("/corrections/$count->id/approve")->assertSessionHas('done');
-        $this->put('/rates', ['year' => $fy->id, 'rate' => [$this->item('mask')->id => 9]])->assertSessionHas('done');
+        $this->put('/prices', ['from' => '2026-04-01', 'rate' => [$this->item('mask')->id => 9]])->assertSessionHas('done');
         $this->post('/lists/destinations/merge', ['from' => $lal->id, 'to' => $new->id])->assertSessionHas('done');
         $this->put("/lists/categories/$medical", ['name_en' => 'Medicine', 'is_active' => 1])->assertSessionHas('done');
         $this->assertSame(0, Issue::where('destination_id', $lal->id)->count());
@@ -158,7 +166,7 @@ class AccessTest extends RegisterTestCase
     public function test_every_permission_guards_its_page(): void
     {
         $pages = ['receipts.view' => '/receipts', 'receipts.create' => '/receipts/create', 'issues.view' => '/issues', 'issues.create' => '/issues/create', 'stock.view' => '/stock', 'stock.count' => '/corrections', 'dispatch.view' => '/dispatch',
-            'masters.dispatch' => '/lists/vehicles', 'masters.items' => '/lists/items', 'masters.people' => '/lists/people', 'masters.rates' => '/rates', 'reports.view' => '/report-builder', 'data.export' => '/data/export', 'data.import' => '/data/template/items',
+            'masters.dispatch' => '/lists/vehicles', 'masters.items' => '/lists/items', 'masters.people' => '/lists/people', 'masters.rates' => '/prices', 'reports.view' => '/report-builder', 'data.export' => '/data/export', 'data.import' => '/data/template/items',
             'users.manage' => '/users', 'roles.manage' => '/roles', 'activity.view' => '/activity', 'settings.manage' => '/settings'];
         $role = Role::create(['name_en' => 'Test role']);
         $u = User::create(['name' => 'T', 'username' => 't', 'role_id' => $role->id, 'password' => 'secret-pass']);
@@ -308,12 +316,10 @@ class AccessTest extends RegisterTestCase
             $this->stock()->approveIssue($this->stock()->saveIssue(null, ['issued_on' => $d, 'destination_id' => $this->place()->id], [['item_id' => $this->item('ganga_jal')->id, 'quantity' => $q, 'cartons' => $c]], true), null);
         }
         foreach (['t_shirt' => 70, 'sari' => 400] as $code => $rate) {
-            foreach (['2025-01-02', '2025-06-01'] as $d) {
-                \App\Models\ItemRate::updateOrCreate(['item_id' => $this->item($code)->id, 'financial_year_id' => \App\Models\FinancialYear::forDate(\Illuminate\Support\Carbon::parse($d))->id], ['rate' => $rate]);
-            }
+            \App\Services\Prices::set($this->item($code)->id, $rate, '2024-04-01', '2026-03-31');
         }
         $book = app(SheetExporter::class)->build($this->admin);
-        $is = function (string $tab, array $cells) use ($book) {
+        $is = function (string $tab, array $cells) use (&$book) {
             foreach ($cells as $c => [$f, $v]) {
                 $cell = $book->getSheetByName($tab)->getCell($c);
                 $this->assertSame([$f, (float) $v], [$cell->getValue(), (float) $cell->getCalculatedValue()], "$tab $c");
@@ -327,6 +333,11 @@ class AccessTest extends RegisterTestCase
         $is('GANGA JAL', ['C3' => ['=B3*$D$1', 120], 'C5' => ['=SUM(C3:C4)', 220]]);
         $this->assertEquals(100, $book->getSheetByName('GANGA JAL')->getCell('C4')->getValue());
         $is('SUMMARY', ['G6' => ['=C6*F6', 700], 'I21' => ['=H21*C21', 10000]]);
+
+        // A price that changes during the year is written into the formula, part by part.
+        \App\Services\Prices::set($this->item('sari')->id, 500, '2025-06-02', '2026-03-31');
+        $book = app(SheetExporter::class)->build($this->admin);
+        $is('SUMMARY', ['I21' => ['=20*400+5*500', 10500]]);
     }
 
     public function test_sheet_report_shows_every_tab_and_only_own_goods(): void

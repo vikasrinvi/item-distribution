@@ -11,12 +11,12 @@ use App\Models\ImportRow;
 use App\Models\Issue;
 use App\Models\Item;
 use App\Models\ItemCategory;
-use App\Models\ItemRate;
 use App\Models\Person;
 use App\Models\Receipt;
 use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Services\Prices;
 use App\Services\StockService;
 use App\Support\Fmt;
 use Illuminate\Support\Carbon;
@@ -322,9 +322,10 @@ class ImportService
         $codes = Item::whereNotNull('code')->pluck('id', 'code');
         $n = 0;
         foreach ($rows->where('kind', 'rate') as $r) {
-            foreach (array_keys($r->payload['summary']) as $fy) {
-                $year = FinancialYear::forDate(substr($fy, 0, 4).'-04-01');
-                ItemRate::updateOrCreate(['item_id' => $codes[$r->payload['code']], 'financial_year_id' => $year->id], ['rate' => $r->payload['rate']]);
+            if ($years = array_keys($r->payload['summary'])) {
+                $all = array_map(fn ($y) => FinancialYear::forDate(substr($y, 0, 4).'-04-01'), $years);
+                [$from, $to] = [min(array_map(fn ($y) => $y->starts_on->toDateString(), $all)), max(array_map(fn ($y) => $y->ends_on->toDateString(), $all))];
+                Prices::set($codes[$r->payload['code']], (float) $r->payload['rate'], $from, $to >= now()->toDateString() ? null : $to);
             }
         }
         foreach ($rows->whereIn('kind', ['receipt', 'issue'])->sortBy(fn ($r) => [$r->payload['date'], $r->kind === 'issue', $r->id]) as $r) {
@@ -408,8 +409,11 @@ class ImportService
                 $row->departments()->attach(auth()->user()?->departments()->value('departments.id') ?? \App\Models\Department::orderBy('id')->value('id'));
             }
             if ($type === 'items' && $rate !== null && (! auth()->user() || auth()->user()->allows('masters.rates'))) {
-                $fy = FinancialYear::openForDate(now());
-                ItemRate::updateOrCreate(['item_id' => $row->id, 'financial_year_id' => $fy->id], ['rate' => $rate]);
+                $today = now()->toDateString();
+                if ((new Prices)->on($row->id, $today) !== round((float) $rate, 2)) {
+                    // A first price counts for the whole year; a changed one from today, so earlier entries keep theirs.
+                    Prices::set($row->id, (float) $rate, $row->prices()->exists() ? $today : FinancialYear::forDate($today)->starts_on->toDateString());
+                }
             }
         }
 

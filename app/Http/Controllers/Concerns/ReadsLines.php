@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Exceptions\RegisterException;
 use App\Models\Item;
+use App\Models\Receipt;
+use App\Models\StockCorrection;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +34,47 @@ trait ReadsLines
         }
 
         return $out;
+    }
+
+    /** The correction form sends line[n][id, item_id, cartons, quantity, remark]; a line without a quantity is taken out. */
+    protected function correctedLines(Request $request, $doc): array
+    {
+        $request->validate(['line' => 'required|array|max:300', 'line.*.id' => 'nullable|integer', 'line.*.item_id' => 'nullable|integer', 'line.*.quantity' => 'nullable|numeric|min:0|max:9999999', 'line.*.remark' => 'nullable|string|max:1000'],
+            [], ['line.*.quantity' => __('Quantity')]);
+        $items = Item::visibleTo($request->user())->get()->keyBy('id');
+        $have = $doc->lines()->get()->keyBy('id');
+        $out = [];
+        foreach ($request->input('line') as $l) {
+            $old = $have->get((int) ($l['id'] ?? 0));
+            $q = round((float) ($l['quantity'] ?? 0), 2);
+            if ($q <= 0) {
+                continue;
+            }
+            $item = $items[(int) ($l['item_id'] ?? 0)] ?? throw new RegisterException(__('Choose the item for every quantity.'));
+            if ($item->unit === 'piece') {
+                $q = round($q);
+            }
+            $same = $old && $old->item_id === $item->id && $old->quantity === $q;
+            $out[] = ['id' => $old?->id, 'item_id' => $item->id, 'quantity' => $q, 'cartons' => $same ? $old->cartons : null] + ($doc instanceof Receipt ? ['remark' => trim((string) ($l['remark'] ?? '')) ?: null] : []);
+        }
+
+        return $out;
+    }
+
+    /** What the correction form needs besides the entry itself. */
+    protected function correcting($doc): array
+    {
+        $used = $doc->lines->pluck('item_id');
+
+        return ['items' => Item::with('category')->visibleTo(auth()->user())->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $used))->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order, $i->id])];
+    }
+
+    /** A count that was approved later was compared with the old figure, so it is worth counting again. */
+    protected function correctedMessage($doc, string $from): string
+    {
+        $later = StockCorrection::where('status', 'approved')->where('corrected_on', '>=', $from)->whereIn('item_id', $doc->lines()->pluck('item_id'))->with('item')->get()->pluck('item.name')->unique();
+
+        return __('Corrected. The stock of every later day follows.').($later->isEmpty() ? '' : ' '.__('There was a stock count after this date for :items. Please count again.', ['items' => $later->join(', ')]));
     }
 
     /** Items by category with their balance, for the entry forms. */

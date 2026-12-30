@@ -7,7 +7,6 @@ use App\Models\FinancialYear;
 use App\Models\Issue;
 use App\Models\Item;
 use App\Models\ItemCategory;
-use App\Models\ItemRate;
 use App\Models\Person;
 use App\Models\Receipt;
 use App\Models\StockCorrection;
@@ -19,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 /** Every figure here is calculated from the stock ledger; nothing is typed in. */
 class ReportService
 {
-    public const NAMES = ['received', 'sent', 'summary', 'stock', 'ledger', 'destinations', 'people', 'gatepass'];
+    public const NAMES = ['received', 'sent', 'summary', 'years', 'stock', 'ledger', 'destinations', 'people', 'gatepass'];
 
     public static function title(string $name): string
     {
@@ -27,6 +26,7 @@ class ReportService
             'received' => __('Goods received register'),
             'sent' => __('Goods sent register'),
             'summary' => __('Donation summary'),
+            'years' => __('Year-wise stock'),
             'stock' => __('Stock balance'),
             'ledger' => __('Item ledger'),
             'destinations' => __('Destination report'),
@@ -130,22 +130,19 @@ class ReportService
     private function summary(array $f): Table
     {
         $t = new Table(__('Donation summary'), $this->period($f), 'donation-summary');
-        $issued = $this->mine($this->between(StockMovement::where('source_type', 'issue'), 'moved_on', $f))
-            ->groupBy('item_id', 'financial_year_id')->selectRaw('item_id, financial_year_id fy, -SUM(quantity) q')->toBase()->get();
-        $q = [];
+        $issued = Prices::join($this->mine($this->between(DB::table('stock_movements as m')->where('m.source_type', 'issue'), 'm.moved_on', $f), 'm.item_id'), 'm.item_id', 'm.moved_on')
+            ->groupBy('m.item_id', 'm.financial_year_id', 'p.rate')->orderByRaw('MIN(m.moved_on)')->selectRaw('m.item_id, m.financial_year_id fy, p.rate, -SUM(m.quantity) q')->get();
+        $q = $at = [];
         foreach ($issued as $r) {
             if (round($r->q, 2) != 0) {
-                $q[$r->item_id][$r->fy] = round((float) $r->q, 2);
+                $q[$r->item_id][$r->fy] = round(($q[$r->item_id][$r->fy] ?? 0) + $r->q, 2);
+                $at[$r->item_id][$r->fy][] = [$r->rate === null ? null : (float) $r->rate, (float) $r->q];
             }
         }
         $years = FinancialYear::whereIn('id', $issued->pluck('fy')->unique())->orderByDesc('starts_on')->get();
-        $rates = [];
-        foreach (ItemRate::all() as $r) {
-            $rates[$r->item_id][$r->financial_year_id] = $r->rate;
-        }
         $t->column('name', __('Item'));
         foreach ($years as $y) {
-            $t->column("q$y->id", $y->name.' '.__('Quantity'), 'qty')->column("r$y->id", $y->name.' '.__('Rate'), 'money')->column("a$y->id", $y->name.' '.__('Amount (Rs.)'), 'money');
+            $t->column("q$y->id", $y->name.' '.__('Quantity'), 'qty')->column("r$y->id", $y->name.' '.__('Price'), 'money')->column("a$y->id", $y->name.' '.__('Amount (Rs.)'), 'money');
         }
         $t->column('total', __('Total amount (Rs.)'), 'money');
         $grand = [];
@@ -161,15 +158,16 @@ class ReportService
                 $row = ['name' => $i->name, 'total' => 0];
                 foreach ($q[$i->id] as $fy => $n) {
                     $row["q$fy"] = $n;
-                    $rate = $rates[$i->id][$fy] ?? null;
-                    if ($rate === null) {
-                        $row["r$fy"] = __('rate not set');
-                        $missing = true;
-
+                    // The price may have changed during the year; then every price is named and each piece counts with its own.
+                    $known = array_filter($at[$i->id][$fy], fn ($x) => $x[0] !== null);
+                    $unset = count($known) < count($at[$i->id][$fy]);
+                    $missing = $missing || $unset;
+                    $names = [...array_map(fn ($x) => Fmt::money($x[0]), array_values($known)), ...($unset ? [__('price not set')] : [])];
+                    $row["r$fy"] = count($names) === 1 && $known ? reset($known)[0] : implode(' / ', $names);
+                    if (! $known) {
                         continue;
                     }
-                    $row["r$fy"] = $rate;
-                    $row["a$fy"] = round($n * $rate, 2);
+                    $row["a$fy"] = round(array_sum(array_map(fn ($x) => $x[0] * $x[1], $known)), 2);
                     $row['total'] += $row["a$fy"];
                     foreach (["a$fy", 'total'] as $k) {
                         $sub[$k] = ($sub[$k] ?? 0) + $row["a$fy"];
@@ -182,33 +180,93 @@ class ReportService
         }
         $t->row(['_kind' => 'total', 'name' => __('Total donation value')] + $grand);
         if ($missing) {
-            $t->notes[] = __('Items marked "rate not set" are not included in the amounts.');
+            $t->notes[] = __('Goods marked "price not set" are not included in the amounts.');
         }
 
         return $t;
     }
 
-    private function stock(array $f): Table
+    /**
+     * Opening, received, issued, corrected and closing stock of every item in a period. Opening stock that was typed in
+     * counts as opening. The closing stock of one period is by its nature the opening stock of the next.
+     *
+     * @return array<int, array{opening: float, received: float, issued: float, corrected: float, closing: float, moved: bool}>
+     */
+    public function figures(?string $from, ?string $to): array
     {
-        $t = (new Table(__('Stock balance'), $this->period($f), 'stock-balance'))
-            ->column('name', __('Item'))->column('opening', __('Opening'), 'qty')->column('received', __('Received'), 'qty')
-            ->column('issued', __('Issued'), 'qty')->column('corrected', __('Corrected'), 'qty')->column('closing', __('Closing'), 'qty');
-        $sums = $f['from'] ? StockMovement::where('moved_on', '<', $f['from'])->groupBy('item_id')->selectRaw('item_id, SUM(quantity) q')->pluck('q', 'item_id') : collect();
-        $opening = $this->between(DB::table('stock_movements as m')->join('receipts as r', fn ($j) => $j->on('r.id', '=', 'm.source_id')->where('m.source_type', 'receipt'))->where('r.type', 'opening'), 'm.moved_on', $f)
+        $f = ['from' => $from, 'to' => $to];
+        $before = $from ? StockMovement::where('moved_on', '<', $from)->groupBy('item_id')->selectRaw('item_id, SUM(quantity) q')->pluck('q', 'item_id') : collect();
+        $typed = $this->between(DB::table('stock_movements as m')->join('receipts as r', fn ($j) => $j->on('r.id', '=', 'm.source_id')->where('m.source_type', 'receipt'))->where('r.type', 'opening'), 'm.moved_on', $f)
             ->groupBy('m.item_id')->selectRaw('m.item_id, SUM(m.quantity) q')->pluck('q', 'item_id');
         $by = [];
         foreach ($this->between(StockMovement::query(), 'moved_on', $f)->groupBy('item_id', 'source_type')->selectRaw('item_id, source_type s, SUM(quantity) q')->toBase()->get() as $r) {
             $by[$r->item_id][$r->s] = (float) $r->q;
         }
-        foreach (Item::with('category')->visibleTo(auth()->user())->where('is_stock_tracked', true)->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order]) as $i) {
-            $m = $by[$i->id] ?? [];
-            $open = (float) ($sums[$i->id] ?? 0) + (float) ($opening[$i->id] ?? 0);
-            $row = ['name' => $i->name, 'opening' => $open, 'received' => ($m['receipt'] ?? 0) - (float) ($opening[$i->id] ?? 0), 'issued' => -($m['issue'] ?? 0), 'corrected' => $m['correction'] ?? 0];
-            $row['closing'] = round($open + $row['received'] - $row['issued'] + $row['corrected'], 2);
-            if (! $m && ! $row['closing'] && ! $i->is_active) {
-                continue;
+        $out = [];
+        foreach ($before->keys()->merge(array_keys($by))->unique() as $i) {
+            $m = $by[$i] ?? [];
+            $in = (float) ($typed[$i] ?? 0);
+            $x = ['opening' => round((float) ($before[$i] ?? 0) + $in, 2), 'received' => round(($m['receipt'] ?? 0) - $in, 2), 'issued' => round(-($m['issue'] ?? 0), 2), 'corrected' => round($m['correction'] ?? 0, 2)];
+            $out[$i] = $x + ['closing' => round($x['opening'] + $x['received'] - $x['issued'] + $x['corrected'], 2), 'moved' => (bool) $m];
+        }
+
+        return $out;
+    }
+
+    private const NOTHING = ['opening' => 0.0, 'received' => 0.0, 'issued' => 0.0, 'corrected' => 0.0, 'closing' => 0.0, 'moved' => false];
+
+    private function stockColumns(Table $t): Table
+    {
+        return $t->column('name', __('Item'))->column('opening', __('Opening stock'), 'qty')->column('received', __('Received'), 'qty')
+            ->column('issued', __('Issued'), 'qty')->column('corrected', __('Corrected'), 'qty')->column('closing', __('Closing stock'), 'qty');
+    }
+
+    private function trackedItems(array $f)
+    {
+        return Item::with('category')->visibleTo(auth()->user())->where('is_stock_tracked', true)->when($f['item'], fn ($q, $v) => $q->whereKey($v))->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order]);
+    }
+
+    private function stock(array $f): Table
+    {
+        $t = $this->stockColumns(new Table(__('Stock balance'), $this->period($f), 'stock-balance'));
+        $all = $this->figures($f['from'], $f['to']);
+        foreach ($this->trackedItems($f) as $i) {
+            $x = $all[$i->id] ?? self::NOTHING;
+            if ($x['moved'] || $x['closing'] || $i->is_active) {
+                $t->row(['name' => $i->name, '_url' => route('stock.show', array_filter(['item' => $i->id, 'from' => $f['from'], 'to' => $f['to']]))] + $x);
             }
-            $t->row($row + ['_url' => route('stock.show', $i->id)]);
+        }
+
+        return $t;
+    }
+
+    /** Day of the first movement, so that "all dates" has a beginning. */
+    private function firstDay(?int $item = null): ?string
+    {
+        $d = StockMovement::when($item, fn ($q) => $q->where('item_id', $item))->min('moved_on');
+
+        return $d ? substr($d, 0, 10) : null;
+    }
+
+    /** One block per financial year, the newest first; what one year closes with, the next one opens with. */
+    private function years(array $f): Table
+    {
+        $t = $this->stockColumns(new Table(__('Year-wise stock'), $this->period($f), 'year-wise-stock'));
+        $first = $this->firstDay();
+        if (! $first) {
+            return $t;
+        }
+        $items = $this->trackedItems($f);
+        foreach (array_reverse(FinancialYear::spans(max($f['from'] ?? $first, $first), max($first, $f['to'] ?? now()->toDateString()))) as [$name, $from, $to]) {
+            // Before the first entry there is nothing, so the year may as well begin on its own first day.
+            $all = $this->figures($f['from'] && $f['from'] >= $from ? $f['from'] : FinancialYear::spans($from, $from)[0][1], $to);
+            $t->row(['_kind' => 'group', 'name' => __('Financial year :year', ['year' => $name])]);
+            foreach ($items as $i) {
+                $x = $all[$i->id] ?? self::NOTHING;
+                if ($x['moved'] || $x['closing'] || $x['opening']) {
+                    $t->row(['name' => $i->name, '_url' => route('stock.show', ['item' => $i->id, 'from' => $from, 'to' => $to])] + $x);
+                }
+            }
         }
 
         return $t;
@@ -220,58 +278,63 @@ class ReportService
         $t = (new Table(__('Item ledger').($item ? ': '.$item->name : ''), $this->period($f), 'item-ledger'))
             ->column('date', __('Date'), 'date')->column('vr', __('VR no.'))->column('what', __('Entry'))->column('where', __('From / to'))
             ->column('received', __('Received'), 'qty')->column('issued', __('Issued'), 'qty')->column('balance', __('Balance'), 'qty')->column('remark', __('Remark'));
-        if (! $item) {
+        $first = $item ? $this->firstDay($item->id) : null;
+        if (! $first) {
             return $t;
         }
+        $tracked = $item->is_stock_tracked;
         $running = $f['from'] ? (float) StockMovement::where('item_id', $item->id)->where('moved_on', '<', $f['from'])->sum('quantity') : 0.0;
-        if ($f['from']) {
-            $t->row(['_kind' => 'group', 'date' => $f['from'], 'what' => __('Opening'), 'balance' => $item->is_stock_tracked ? $running : null]);
-        }
-        $moves = $this->between(StockMovement::where('item_id', $item->id), 'moved_on', $f)->orderBy('moved_on')->orderBy('id')->get();
+        $moves = $this->between(StockMovement::where('item_id', $item->id)->where('is_replaced', false), 'moved_on', $f)->orderBy('moved_on')->orderBy('id')->get();
         $docs = [
             'receipt' => Receipt::with('supplier', 'destination', 'lines')->findMany($moves->where('source_type', 'receipt')->pluck('source_id'))->keyBy('id'),
             'issue' => Issue::with('destination', 'lines')->findMany($moves->where('source_type', 'issue')->pluck('source_id'))->keyBy('id'),
             'correction' => StockCorrection::findMany($moves->where('source_type', 'correction')->pluck('source_id'))->keyBy('id'),
         ];
-        $in = $out = 0;
         $numbers = [];
-        foreach ($moves as $m) {
-            $d = $docs[$m->source_type][$m->source_id] ?? null;
-            // An entry may hold this item twice; its movements were written in the order of its lines.
-            $at = "$m->source_type.$m->source_id.".(int) $m->is_reversal;
-            $numbers[$at] ??= $m->source_type === 'correction' ? [$d->vr_no] : $d->lines->where('item_id', $item->id)->sortBy('id')->pluck('vr_no')->all();
-            $vr = array_shift($numbers[$at]);
-            $running = round($running + $m->quantity, 2);
-            [$what, $where, $remark] = match ($m->source_type) {
-                'receipt' => [__('receipt.'.$d->type), $d->supplier?->name ?? $d->destination?->name, trim($d->invoice_no.' '.$d->remark)],
-                'issue' => [__('Goods sent').($d->gate_pass_no ? ' #'.$d->gate_pass_no : ''), $d->destination->name, $d->remark],
-                'correction' => [__('Stock correction'), null, $d->reason],
-            };
-            // A cancelled entry shows on its own side with a minus, so the totals stay true.
-            $isIssue = $m->source_type === 'issue';
-            $row = ['date' => $m->moved_on, 'vr' => $vr, 'what' => $what.($m->is_reversal ? ' ('.__('status.cancelled').')' : ''), 'where' => $where,
-                'received' => $isIssue ? null : $m->quantity, 'issued' => $isIssue ? -$m->quantity : null,
-                'balance' => $item->is_stock_tracked ? $running : null, 'remark' => $remark];
-            $in += $row['received'] ?? 0;
-            $out += $row['issued'] ?? 0;
-            if ($m->source_type !== 'correction') {
-                $row['_url'] = route($m->source_type.'s.show', $m->source_id);
+        $moves = $moves->groupBy(fn ($m) => FinancialYear::nameFor($m->moved_on));
+        $start = $f['from'] ? max($f['from'], (int) FinancialYear::nameFor($first).'-04-01') : (int) FinancialYear::nameFor($first).'-04-01';
+        $end = $f['to'] ?? max(now()->toDateString(), $moves->flatten(1)->last()?->moved_on->toDateString() ?? '');
+        // Each financial year stands by itself: opening stock, its entries, closing stock.
+        foreach (FinancialYear::spans($start, $end) as [$year, $from, $to]) {
+            $t->row(['_kind' => 'group', 'date' => $from, 'what' => __(':year: opening stock', ['year' => $year]), 'balance' => $tracked ? $running : null]);
+            $in = $out = 0;
+            foreach ($moves[$year] ?? [] as $m) {
+                $d = $docs[$m->source_type][$m->source_id] ?? null;
+                // An entry may hold this item twice; its movements were written in the order of its lines.
+                $at = "$m->source_type.$m->source_id.".(int) $m->is_reversal;
+                $numbers[$at] ??= $m->source_type === 'correction' ? [$d->vr_no] : $d->lines->where('item_id', $item->id)->sortBy('id')->pluck('vr_no')->all();
+                $vr = array_shift($numbers[$at]);
+                $running = round($running + $m->quantity, 2);
+                [$what, $where, $remark] = match ($m->source_type) {
+                    'receipt' => [__('receipt.'.$d->type), $d->supplier?->name ?? $d->destination?->name, trim($d->invoice_no.' '.$d->remark)],
+                    'issue' => [__('Goods sent').($d->gate_pass_no ? ' #'.$d->gate_pass_no : ''), $d->destination->name, $d->remark],
+                    'correction' => [__('Stock correction'), null, $d->reason],
+                };
+                // A cancelled entry shows on its own side with a minus, so the totals stay true.
+                $isIssue = $m->source_type === 'issue';
+                $row = ['date' => $m->moved_on, 'vr' => $vr, 'what' => $what.($m->is_reversal ? ' ('.__('status.cancelled').')' : ''), 'where' => $where,
+                    'received' => $isIssue ? null : $m->quantity, 'issued' => $isIssue ? -$m->quantity : null, 'balance' => $tracked ? $running : null, 'remark' => $remark];
+                $in += $row['received'] ?? 0;
+                $out += $row['issued'] ?? 0;
+                if ($m->source_type !== 'correction') {
+                    $row['_url'] = route($m->source_type.'s.show', $m->source_id);
+                }
+                $t->row($row);
             }
-            $t->row($row);
+            $t->row(['_kind' => 'total', 'date' => $to, 'what' => __(':year: closing stock', ['year' => $year]), 'received' => $in, 'issued' => $out, 'balance' => $tracked ? $running : null]);
         }
-        $t->row(['_kind' => 'total', 'what' => __('Total'), 'received' => $in, 'issued' => $out, 'balance' => $item->is_stock_tracked ? $running : null]);
 
         return $t;
     }
 
-    /** Issued lines of approved issues, with the rate of their financial year. */
+    /** Issued lines of approved issues, with the price of their date. */
     private function issuedLines(array $f)
     {
-        return $this->mine($this->between(DB::table('issue_lines as l')->join('issues as i', 'i.id', '=', 'l.issue_id')->where('i.status', 'approved'), 'i.issued_on', $f), 'l.item_id')
+        $q = $this->mine($this->between(DB::table('issue_lines as l')->join('issues as i', 'i.id', '=', 'l.issue_id')->where('i.status', 'approved'), 'i.issued_on', $f), 'l.item_id')
             ->when($f['item'], fn ($q, $v) => $q->where('l.item_id', $v))
-            ->when($f['destination'], fn ($q, $v) => $q->where('i.destination_id', $v))
-            ->join('financial_years as y', fn ($j) => $j->on('i.issued_on', '>=', 'y.starts_on')->on('i.issued_on', '<=', 'y.ends_on'))
-            ->leftJoin('item_rates as r', fn ($j) => $j->on('r.item_id', '=', 'l.item_id')->on('r.financial_year_id', '=', 'y.id'));
+            ->when($f['destination'], fn ($q, $v) => $q->where('i.destination_id', $v));
+
+        return Prices::join($q, 'l.item_id', 'i.issued_on');
     }
 
     private function destinations(array $f): Table
@@ -280,7 +343,7 @@ class ReportService
             ->column('dest', __('Destination'))->column('item', __('Item'))->column('issued', __('Issued'), 'qty')
             ->column('returned', __('Returned'), 'qty')->column('net', __('Net issued'), 'qty')->column('amount', __('Amount (Rs.)'), 'money');
         $rows = $this->issuedLines($f)->groupBy('i.destination_id', 'l.item_id')
-            ->selectRaw('i.destination_id d, l.item_id i, SUM(l.quantity) q, SUM(l.quantity * r.rate) a')->get();
+            ->selectRaw('i.destination_id d, l.item_id i, SUM(l.quantity) q, SUM(l.quantity * p.rate) a')->get();
         $ret = $this->mine($this->between(DB::table('receipt_lines as l')->join('receipts as i', 'i.id', '=', 'l.receipt_id')->where('i.status', 'posted')->where('i.type', 'return')->whereNotNull('i.destination_id'), 'i.received_on', $f), 'l.item_id')
             ->when($f['item'], fn ($q, $v) => $q->where('l.item_id', $v))->when($f['destination'], fn ($q, $v) => $q->where('i.destination_id', $v))
             ->groupBy('i.destination_id', 'l.item_id')->selectRaw('i.destination_id d, l.item_id i, SUM(l.quantity) q')->get();
@@ -305,8 +368,8 @@ class ReportService
         foreach ($this->issuedLines($f)->whereRaw('COALESCE(i.requested_by, i.received_by) IS NOT NULL')
             ->when($f['person'], fn ($q, $v) => $q->whereRaw('COALESCE(i.requested_by, i.received_by) = ?', [$v]))
             ->groupByRaw('COALESCE(i.requested_by, i.received_by), l.item_id')
-            ->selectRaw('COALESCE(i.requested_by, i.received_by) p, l.item_id i, SUM(l.quantity) q, SUM(l.quantity * r.rate) a')->get() as $r) {
-            $data[$r->p][$r->i] = ['issued' => (float) $r->q, 'amount' => $r->a];
+            ->selectRaw('COALESCE(i.requested_by, i.received_by) who, l.item_id i, SUM(l.quantity) q, SUM(l.quantity * p.rate) a')->get() as $r) {
+            $data[$r->who][$r->i] = ['issued' => (float) $r->q, 'amount' => $r->a];
         }
         $this->grouped($t, $data, Person::findMany(array_keys($data)), 'dest', fn ($v) => $v);
         $t->notes[] = __('Uses the person who requested the goods, or the person who received them when no request is recorded.');
@@ -354,7 +417,7 @@ class ReportService
     /** Donation value of one financial year. */
     public function yearValue(FinancialYear $fy): float
     {
-        return (float) $this->mine(DB::table('stock_movements as m'), 'm.item_id')->join('item_rates as r', fn ($j) => $j->on('r.item_id', '=', 'm.item_id')->on('r.financial_year_id', '=', 'm.financial_year_id'))
-            ->where('m.source_type', 'issue')->where('m.financial_year_id', $fy->id)->selectRaw('-SUM(m.quantity * r.rate) v')->value('v');
+        return (float) Prices::join($this->mine(DB::table('stock_movements as m'), 'm.item_id'), 'm.item_id', 'm.moved_on')
+            ->where('m.source_type', 'issue')->where('m.financial_year_id', $fy->id)->selectRaw('-SUM(m.quantity * p.rate) v')->value('v');
     }
 }

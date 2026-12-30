@@ -4,14 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/** The stock ledger. Rows are only ever added: a cancelled entry gets a reversing row. */
+/** The stock ledger. Rows are only ever added: a cancelled or corrected entry gets a reversing row. */
 class StockMovement extends Model
 {
     public const UPDATED_AT = null;
 
     protected $guarded = [];
 
-    protected $casts = ['moved_on' => 'date', 'quantity' => 'float', 'is_reversal' => 'boolean'];
+    protected $casts = ['moved_on' => 'date:Y-m-d', 'quantity' => 'float', 'is_reversal' => 'boolean'];
 
     protected static function booted(): void
     {

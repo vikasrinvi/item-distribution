@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\FinancialYear;
 use App\Models\Issue;
 use App\Models\Item;
-use App\Models\ItemRate;
 use App\Models\Receipt;
 use App\Models\StockCorrection;
 use App\Models\User;
@@ -525,16 +524,16 @@ class SheetExporter
         for ($y = $first; ($n = $y.'-'.substr((string) ($y + 1), 2)) <= $now; $y++) {
             $years[] = $n;
         }
-        $fyId = FinancialYear::pluck('id', 'name');
-        $rates = [];
-        foreach (ItemRate::all() as $x) {
-            $rates[$x->item_id][$x->financial_year_id] = $x->rate;
-        }
-        $qty = [];
+        $prices = new Prices;
+        $last = min(now()->toDateString(), $this->to ?? now()->toDateString());
+        // Quantity per item and year, and the part of it that went out at each price.
+        $qty = $parts = [];
         foreach ($this->moves->where('type', 'issue') as $m) {
             $fy = FinancialYear::nameFor($m['date']);
             foreach ($m['lines'] as $code => $l) {
                 $qty[$code][$fy] = ($qty[$code][$fy] ?? 0) + $l['q'];
+                $rate = ($i = $this->items->get($code)) ? $prices->on($i->id, substr((string) $m['date'], 0, 10)) : null;
+                $parts[$code][$fy][(string) $rate] = ($parts[$code][$fy][(string) $rate] ?? 0) + $l['q'];
             }
         }
         $s->getColumnDimension('C')->setWidth(9);
@@ -551,18 +550,14 @@ class SheetExporter
         }
         $this->heads($s, 2, 1, ['S.NO', 'ITEM NAME', ...$head]);
 
-        $line = function (int $r, $no, string $name, string $code, bool $cloth = false) use ($s, $years, $fyId, $rates, $qty): void {
+        $line = function (int $r, $no, string $name, string $code, bool $cloth = false) use ($s, $years, $prices, $last, $qty, $parts): void {
             $item = $this->items->get($code);
             $this->put($s, 1, $r, $no);
             $this->put($s, 2, $r, $name);
             if (! $item) {
                 return;
             }
-            $by = $rates[$item->id] ?? [];
-            $main = null;
-            foreach (array_reverse($years) as $y) {
-                $main ??= $by[$fyId[$y] ?? 0] ?? null;
-            }
+            $main = $prices->latest($item->id, $last);
             $this->put($s, 3, $r, $main);
             foreach ($years as $i => $y) {
                 $q = $qty[$code][$y] ?? null;
@@ -570,8 +565,15 @@ class SheetExporter
                     continue;
                 }
                 $c = self::col(4 + 2 * $i);
-                $rate = $by[$fyId[$y] ?? 0] ?? null;
                 $this->put($s, 4 + 2 * $i, $r, $q);
+                $known = array_diff_key($parts[$code][$y], ['' => 1]);
+                if (count($parts[$code][$y]) > 1) {
+                    // The price changed during the year: every part counts with its own price.
+                    $known && $this->put($s, 5 + 2 * $i, $r, '='.implode('+', array_map(fn ($p, $n) => round($n, 2).'*'.$p, array_keys($known), $known)));
+
+                    continue;
+                }
+                $rate = $known ? (float) array_key_first($known) : null;
                 $rate !== null && $this->put($s, 5 + 2 * $i, $r, $rate != $main ? "=$c$r*$rate" : ($cloth && $i ? "=$c$r*C$r" : "=C$r*$c$r"));
             }
         };

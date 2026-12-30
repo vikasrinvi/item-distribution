@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\RegisterException;
+use App\Models\ActivityLog;
 use App\Models\FinancialYear;
 use App\Models\Issue;
 use App\Models\Item;
@@ -11,6 +12,7 @@ use App\Models\Setting;
 use App\Models\StockCorrection;
 use App\Models\StockMovement;
 use App\Support\Fmt;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -23,9 +25,10 @@ class StockService
         return StockMovement::query()->groupBy('item_id')->selectRaw('item_id, SUM(quantity) q')->pluck('q', 'item_id')->map(fn ($q) => round((float) $q, 2));
     }
 
-    public function balance(int $itemId): float
+    /** Balance of one item, today or at the end of a day. */
+    public function balance(int $itemId, ?string $day = null): float
     {
-        return round((float) StockMovement::where('item_id', $itemId)->sum('quantity'), 2);
+        return round((float) StockMovement::where('item_id', $itemId)->when($day, fn ($q) => $q->where('moved_on', '<=', $day))->sum('quantity'), 2);
     }
 
     public function createReceipt(array $data, array $lines): Receipt
@@ -59,6 +62,7 @@ class StockService
     public function saveIssue(?Issue $issue, array $data, array $lines, bool $submit): Issue
     {
         return DB::transaction(function () use ($issue, $data, $lines, $submit) {
+            Vouchers::lock();
             $this->requireLines($lines);
             FinancialYear::openForDate($data['issued_on']);
             if ($submit) {
@@ -73,11 +77,11 @@ class StockService
                     throw new RegisterException(__('This entry is already approved and cannot be changed.'));
                 }
                 $issue->update($data);
-                $issue->lines()->delete();
             } else {
                 $issue = Issue::create($data);
             }
-            $issue->lines()->createMany($lines);
+            $this->keepLines($issue, $lines);
+            Vouchers::give('issue_lines', 'issue_id', $issue->id, $issue->issued_on->toDateString());
 
             return $issue;
         }, 10);
@@ -106,6 +110,97 @@ class StockService
 
             return $issue;
         }, 10);
+    }
+
+    /**
+     * Corrects a saved entry of any date: goods received, or goods sent that are already approved. The first version is
+     * taken back in the ledger and the corrected one is written on its own date, so every later balance follows.
+     *
+     * @param array $lines each with item_id and quantity, and the id of the line it corrects
+     */
+    public function amend(Receipt|Issue $doc, array $data, array $lines): Receipt|Issue
+    {
+        return DB::transaction(function () use ($doc, $data, $lines) {
+            Vouchers::lock();
+            [$type, $dated, $live, $sign, $table] = $doc instanceof Receipt ? ['receipt', 'received_on', 'posted', 1, 'receipt_lines'] : ['issue', 'issued_on', 'approved', -1, 'issue_lines'];
+            $doc = $doc::lockForUpdate()->findOrFail($doc->id);
+            if ($doc->status !== $live) {
+                throw new RegisterException(__('This entry is cancelled or not approved, so it cannot be corrected here.'));
+            }
+            $this->requireLines($lines);
+            [$oldDay, $newDay] = [$doc->$dated->toDateString(), Carbon::parse($data[$dated])->toDateString()];
+            FinancialYear::openForDate($oldDay);
+            FinancialYear::openForDate($newDay);
+            $was = $this->linesOf($doc);
+            $wasText = $this->text($doc);
+            $doc->update($data + ['department_id' => $doc::departmentFor($lines, auth()->user())]);
+            $this->keepLines($doc, $lines);
+            Vouchers::give($table, "{$type}_id", $doc->id, $newDay);
+            $now = $this->linesOf($doc);
+            if ($was != $now || $oldDay !== $newDay) {
+                $items = Item::whereIn('id', [...array_column($was, 'item_id'), ...array_column($now, 'item_id')])->orderBy('id')->lockForUpdate()->get();
+                $before = $items->mapWithKeys(fn ($i) => [$i->id => $this->byDay($i->id)])->all();
+                $this->write($type, $doc->id, $oldDay, $was, -$sign, true);
+                DB::table('stock_movements')->where(['source_type' => $type, 'source_id' => $doc->id])->update(['is_replaced' => true]);
+                $this->write($type, $doc->id, $newDay, $now, $sign);
+                foreach ($items->where('is_stock_tracked', true) as $i) {
+                    $this->requireNoWorse($i, $before[$i->id], $this->byDay($i->id));
+                }
+            }
+            if ($wasText !== $text = $this->text($doc)) {
+                ActivityLog::record('corrected', $doc, ['old' => ['lines' => $wasText], 'new' => ['lines' => $text]]);
+            }
+
+            return $doc;
+        }, 10);
+    }
+
+    /** Lines that stay keep their row and so their VR number; the rest is added or removed. */
+    private function keepLines(Receipt|Issue $doc, array $lines): void
+    {
+        $have = $doc->lines()->orderBy('id')->get()->keyBy('id');
+        $new = [];
+        $named = array_filter(array_column($lines, 'id'));
+        foreach ($lines as $l) {
+            $id = $l['id'] ?? null;
+            unset($l['id']);
+            $row = $named ? $have->get($id) : $have->first(fn ($h) => $h->item_id === (int) $l['item_id']);
+            if ($row) {
+                $have->forget($row->id);
+                $row->update($l);
+            } else {
+                $new[] = $l;
+            }
+        }
+        $have->each->delete();
+        $new && $doc->lines()->createMany($new);
+    }
+
+    private function text(Receipt|Issue $doc): string
+    {
+        return $doc->lines()->with('item')->orderBy('id')->get()->map(fn ($l) => trim("$l->vr_no {$l->item->name_en} ".Fmt::qty($l->quantity)))->join(', ');
+    }
+
+    /** Stock in and out of an item per day, oldest first. A locking read, for the reason given below. */
+    private function byDay(int $item): array
+    {
+        return StockMovement::where('item_id', $item)->groupBy('moved_on')->orderBy('moved_on')->selectRaw('moved_on d, SUM(quantity) q')->lockForUpdate()->toBase()->get()
+            ->mapWithKeys(fn ($r) => [substr($r->d, 0, 10) => (float) $r->q])->all();
+    }
+
+    /** A correction may not leave a day with less than nothing, unless that day was already as low before it. */
+    private function requireNoWorse(Item $item, array $before, array $after): void
+    {
+        $days = array_unique([...array_keys($before), ...array_keys($after)]);
+        sort($days);
+        $a = $b = 0.0;
+        foreach ($days as $d) {
+            $b = round($b + ($before[$d] ?? 0), 2);
+            $a = round($a + ($after[$d] ?? 0), 2);
+            if ($a < 0 && $a < $b) {
+                throw new RegisterException(__('Not saved: with this change the stock of :item would be :quantity on :date. More goods were sent than would be there.', ['item' => $item->name, 'quantity' => Fmt::qty($a), 'date' => Fmt::date($d)]));
+            }
+        }
     }
 
     public function rejectIssue(Issue $issue, string $reason, ?int $userId): void
@@ -141,7 +236,7 @@ class StockService
                 throw new RegisterException(__('This entry is not waiting for approval.'));
             }
             Item::lockForUpdate()->findOrFail($c->item_id);
-            $now = (float) StockMovement::where('item_id', $c->item_id)->lockForUpdate()->sum('quantity');
+            $now = (float) StockMovement::where('item_id', $c->item_id)->where('moved_on', '<=', $c->corrected_on->toDateString())->lockForUpdate()->sum('quantity');
             if (abs($now - $c->system_quantity) > 0.001) {
                 throw new RegisterException(__('Stock has changed since this count was entered. Reject it and count again.'));
             }
@@ -149,23 +244,30 @@ class StockService
                 $this->post('correction', $c->id, $c->corrected_on, [['item_id' => $c->item_id, 'quantity' => $c->quantity]], 1);
             }
             $c->update(['status' => 'approved', 'approved_by' => $userId]);
-            Vouchers::giveCount($c->id, $c->corrected_on->toDateString());
+            $c->vr_no || Vouchers::giveCount($c->id, $c->corrected_on->toDateString());
         }, 10);
+    }
+
+    private function write(string $type, int $id, string $day, array $lines, int $sign, bool $reversal = false): void
+    {
+        $fy = FinancialYear::openForDate($day);
+        foreach ($lines as $l) {
+            StockMovement::create([
+                'item_id' => $l['item_id'], 'financial_year_id' => $fy->id, 'moved_on' => $day, 'quantity' => round($sign * $l['quantity'], 2),
+                'source_type' => $type, 'source_id' => $id, 'is_reversal' => $reversal,
+            ]);
+        }
     }
 
     private function post(string $type, int $id, $date, array $lines, int $sign, bool $reversal = false): void
     {
-        $fy = FinancialYear::openForDate($date);
-        $day = \Illuminate\Support\Carbon::parse($date)->toDateString();
+        $day = Carbon::parse($date)->toDateString();
         $items = Item::whereIn('id', array_column($lines, 'item_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
         foreach ($lines as $l) {
             $item = $items[$l['item_id']];
             $q = round($sign * $l['quantity'], 2);
-            StockMovement::create([
-                'item_id' => $item->id, 'financial_year_id' => $fy->id, 'moved_on' => $day, 'quantity' => $q,
-                'source_type' => $type, 'source_id' => $id, 'is_reversal' => $reversal,
-            ]);
+            $this->write($type, $id, $day, [$l], $sign, $reversal);
             if ($q < 0 && $item->is_stock_tracked && ! self::$allowNegativeHistory) {
                 $this->requireNeverNegative($item, $day, -$q);
             }
@@ -215,7 +317,7 @@ class StockService
 
     private function linesOf($doc): array
     {
-        return $doc->lines()->get()->map(fn ($l) => ['item_id' => $l->item_id, 'quantity' => $l->quantity])->all();
+        return $doc->lines()->orderBy('id')->get()->map(fn ($l) => ['item_id' => $l->item_id, 'quantity' => $l->quantity])->all();
     }
 
     /** Numbers come from one locked counter, so a cancelled number is never given out again. */

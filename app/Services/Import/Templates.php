@@ -13,13 +13,13 @@ class Templates
     private const COLUMNS = [
         'receipts' => ['date' => ['Date', 'date', true], 'item' => ['Item', 'text', true], 'quantity' => ['Quantity', 'qty', true], 'type' => ['Type', 'text', false], 'supplier' => ['Party / supplier', 'text', false], 'destination' => ['Returned from', 'text', false], 'invoice' => ['Bill number', 'text', false], 'bill_date' => ['Bill date', 'date', false], 'remark' => ['Remark', 'text', false]],
         'issues' => ['date' => ['Date', 'date', true], 'destination' => ['Destination', 'text', true], 'item' => ['Item', 'text', true], 'quantity' => ['Quantity', 'qty', true], 'requested_by' => ['Requested by', 'text', false], 'received_by' => ['Received by', 'text', false], 'remark' => ['Remark', 'text', false]],
-        'items' => ['name_en' => ['Name in English', 'text', true], 'name_hi' => ['Name in Hindi', 'text', false], 'category' => ['Category', 'text', true], 'unit' => ['Unit', 'text', false], 'pack_size' => ['Pieces in a carton', 'qty', false], 'mrp' => ['MRP', 'money', false], 'is_stock_tracked' => ['Keep stock', 'text', false], 'minimum_stock' => ['Minimum stock', 'qty', false], 'rate' => ['Rate this year', 'money', false]],
+        'items' => ['name_en' => ['Name in English', 'text', true], 'name_hi' => ['Name in Hindi', 'text', false], 'category' => ['Category', 'text', true], 'unit' => ['Unit', 'text', false], 'pack_size' => ['Pieces in a carton', 'qty', false], 'mrp' => ['MRP', 'money', false], 'is_stock_tracked' => ['Keep stock', 'text', false], 'minimum_stock' => ['Minimum stock', 'qty', false], 'rate' => ['Price today', 'money', false]],
         'destinations' => ['name_en' => ['Name in English', 'text', true], 'name_hi' => ['Name in Hindi', 'text', false], 'type' => ['Type', 'text', false], 'district' => ['District', 'text', false]],
         'people' => ['name_en' => ['Name in English', 'text', true], 'name_hi' => ['Name in Hindi', 'text', false], 'mobile' => ['Mobile', 'text', false], 'designation' => ['Designation', 'text', false]],
     ];
 
     /** Headings used by files made before version 2.2. */
-    private const OLD = ['receipts' => ['supplier' => 'Supplier', 'invoice' => 'Invoice number']];
+    private const OLD = ['items' => ['rate' => 'Rate this year'], 'receipts' => ['supplier' => 'Supplier', 'invoice' => 'Invoice number']];
 
     public static function title(string $type): string
     {

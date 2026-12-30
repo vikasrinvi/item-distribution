@@ -10,10 +10,10 @@ class Permissions
         'Transactions' => [
             'receipts.view' => 'See all goods received',
             'receipts.create' => 'Enter goods received',
-            'receipts.cancel' => 'Cancel goods received',
+            'receipts.cancel' => 'Correct or cancel goods received',
             'issues.view' => 'See all goods sent',
             'issues.create' => 'Enter goods sent',
-            'issues.approve' => 'Approve, send back or cancel goods sent',
+            'issues.approve' => 'Approve, send back, correct or cancel goods sent',
             'stock.view' => 'See stock',
             'stock.count' => 'Enter a stock count',
             'stock.approve' => 'Approve a stock count',
@@ -27,13 +27,13 @@ class Permissions
             'masters.items' => 'Change items and categories',
             'masters.people' => 'Change suppliers and people',
             'masters.departments' => 'Change departments and their items',
-            'masters.rates' => 'Change rates and close years',
+            'masters.rates' => 'Change item prices and close years',
         ],
         'Reports' => [
             'reports.view' => 'See reports',
             'reports.build' => 'Build and save reports',
             'reports.share' => 'Share saved reports with everyone',
-            'values.view' => 'See rates and donation values',
+            'values.view' => 'See prices and donation values',
             'data.export' => 'Export to Excel and PDF',
         ],
         'Administration' => [

@@ -12,7 +12,7 @@ use ZipArchive;
 class BackupService
 {
     /** Parents come before children, so a restore can insert in this order. */
-    private const TABLES = ['roles', 'role_permissions', 'users', 'settings', 'item_categories', 'items', 'financial_years', 'item_rates', 'suppliers', 'destinations', 'people', 'departments', 'department_item', 'department_user', 'item_user', 'vehicles', 'drivers', 'saved_reports', 'receipts', 'receipt_lines', 'issues', 'issue_lines', 'stock_corrections', 'stock_movements', 'import_batches', 'import_rows', 'activity_log'];
+    private const TABLES = ['roles', 'role_permissions', 'users', 'settings', 'item_categories', 'items', 'financial_years', 'item_rates', 'item_prices', 'item_price_logs', 'suppliers', 'destinations', 'people', 'departments', 'department_item', 'department_user', 'item_user', 'vehicles', 'drivers', 'saved_reports', 'receipts', 'receipt_lines', 'issues', 'issue_lines', 'stock_corrections', 'stock_movements', 'import_batches', 'import_rows', 'activity_log'];
 
     private const KEEP_DAYS = 30;
 
@@ -113,6 +113,10 @@ class BackupService
                 $tables = array_values(array_filter(self::TABLES, fn ($t) => $zip->locateName("tables/$t.jsonl") !== false));
                 $old = ! in_array('roles', $tables, true);
                 $roles = DB::table('roles')->whereNotNull('key')->pluck('id', 'key');
+                if (! in_array('item_prices', $tables, true)) {
+                    DB::table('item_price_logs')->delete();
+                    DB::table('item_prices')->delete();
+                }
                 foreach (array_reverse($tables) as $table) {
                     DB::table($table)->delete();
                 }
@@ -134,6 +138,10 @@ class BackupService
                     $rows && DB::table($table)->insert($rows);
                 }
                 $old && \App\Models\Department::fillEntries();
+                if (! in_array('item_prices', $tables, true)) {
+                    // Up to version 2.4 there was one rate per financial year.
+                    Prices::fromYearRates();
+                }
                 Vouchers::fill();
             });
         } finally {

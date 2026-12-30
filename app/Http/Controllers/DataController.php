@@ -3,11 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Destination;
-use App\Models\FinancialYear;
 use App\Models\ImportBatch;
 use App\Models\Issue;
 use App\Models\Item;
-use App\Models\ItemRate;
+use App\Models\ItemPrice;
 use App\Models\Person;
 use App\Models\Receipt;
 use App\Models\StockCorrection;
@@ -103,15 +102,15 @@ class DataController extends Controller
         foreach (StockCorrection::with('item')->when($ids !== null, fn ($q) => $q->whereIn('item_id', $ids))->orderBy('id')->get() as $c) {
             $corrections->row(['vr' => $c->vr_no, 'date' => $c->corrected_on, 'item' => $c->item->name, 'system' => $c->system_quantity, 'counted' => $c->counted_quantity, 'diff' => $c->quantity, 'reason' => $c->reason, 'status' => __('status.'.$c->status)]);
         }
-        $years = FinancialYear::orderBy('starts_on')->get();
-        $rates = (new Table(__('Rates')))->column('item', __('Item'));
-        $years->each(fn ($y) => $rates->column("y$y->id", $y->name, 'money'));
-        $all = ItemRate::all()->groupBy('item_id');
+        $rates = (new Table(__('Item prices')))->column('item', __('Item'))->column('rate', __('Price (Rs.)'), 'money')->column('from', __('From date'), 'date')->column('to', __('To date'), 'date');
+        $all = ItemPrice::orderBy('from_date')->get()->groupBy('item_id');
         foreach (Item::visibleTo($me)->orderBy('category_id')->orderBy('sort_order')->get() as $i) {
-            $rates->row(['item' => $i->name] + ($all[$i->id] ?? collect())->mapWithKeys(fn ($r) => ["y$r->financial_year_id" => $r->rate])->all());
+            foreach ($all[$i->id] ?? [] as $p) {
+                $rates->row(['item' => $i->name, 'rate' => $p->rate, 'from' => $p->from_date, 'to' => $p->to_date]);
+            }
         }
 
-        return $exporter->xlsx([$receipts, $issues, $corrections, $reports->build('stock', []), $reports->build('summary', []), MasterController::export('items', Item::visibleTo($me)->get()), ...($me->allows('values.view') ? [$rates] : []),
+        return $exporter->xlsx([$receipts, $issues, $corrections, $reports->build('years', []), $reports->build('summary', []), MasterController::export('items', Item::visibleTo($me)->get()), ...($me->allows('values.view') ? [$rates] : []),
             MasterController::export('destinations', Destination::all()), MasterController::export('people', Person::all()), MasterController::export('suppliers', Supplier::all())], 'all-data');
     }
 

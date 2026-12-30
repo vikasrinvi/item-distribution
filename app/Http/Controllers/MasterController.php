@@ -12,6 +12,7 @@ use App\Models\Person;
 use App\Models\Supplier;
 use App\Models\Vehicle;
 use App\Services\Exporter;
+use App\Services\Prices;
 use App\Services\Import\Templates;
 use App\Support\Table;
 use Illuminate\Http\Request;
@@ -152,12 +153,12 @@ class MasterController extends Controller
         if (! auth()->user()?->allows('values.view')) {
             $t->columns = array_values(array_filter($t->columns, fn ($c) => $c['key'] !== 'rate'));
         }
-        $type === 'items' && $rows->load('category', 'rates');
-        $fy = \App\Models\FinancialYear::forDate(now())->id;
+        $type === 'items' && $rows->load('category');
+        $prices = new Prices;
         foreach ($rows as $r) {
             $row = $r->only(array_keys(Templates::fields($type)));
             if ($type === 'items') {
-                $row = ['category' => $r->category->name, 'unit' => __('unit.'.$r->unit), 'is_stock_tracked' => $r->is_stock_tracked ? __('Yes') : __('No'), 'rate' => $r->rates->firstWhere('financial_year_id', $fy)?->rate] + $row;
+                $row = ['category' => $r->category->name, 'unit' => __('unit.'.$r->unit), 'is_stock_tracked' => $r->is_stock_tracked ? __('Yes') : __('No'), 'rate' => $prices->on($r->id, now()->toDateString())] + $row;
             }
             if ($type === 'destinations') {
                 $row['type'] = __('place.'.$r->type);
@@ -196,8 +197,13 @@ class MasterController extends Controller
     {
         $data = $this->data($request, $type, $row);
         $many = array_intersect_key($data, ['departments' => 1, 'items' => 1]);
-        DB::transaction(function () use ($row, $data, $many, $type) {
+        $price = $type === 'items' && ! $row->exists && $request->user()->allows('masters.rates')
+            ? $request->validate(['price' => 'nullable|numeric|min:0|max:99999999', 'price_from' => 'nullable|required_with:price|date|after:2000-01-01'], [], ['price' => __('Price (Rs.)'), 'price_from' => __('Price from')]) : [];
+        DB::transaction(function () use ($row, $data, $many, $type, $price) {
             $row->fill(array_diff_key($data, $many))->save();
+            if (isset($price['price'])) {
+                Prices::set($row->id, (float) $price['price'], $price['price_from']);
+            }
             foreach ($many + ($type === 'departments' ? ['items' => []] : []) as $rel => $ids) {
                 // Departments the user cannot see keep the item.
                 $hidden = $rel === 'departments' ? $row->departments()->pluck('departments.id')->diff($this->myDepartments()->pluck('id'))->all() : [];

@@ -18,14 +18,14 @@ class DispatchController extends Controller
 {
     public function index(Request $request, Exporter $exporter)
     {
-        $f = $request->validate(['vr' => 'nullable|string|max:30', 'status' => ['nullable', Rule::in([...Issue::DISPATCH, 'all'])], 'from' => 'nullable|date', 'to' => 'nullable|date', 'vehicle' => 'nullable|integer', 'driver' => 'nullable|integer', 'format' => 'nullable|string']);
+        $f = $request->validate(['vr' => 'nullable|string|max:30', 'status' => ['nullable', Rule::in([...Issue::DISPATCH, 'all'])], 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'vehicle' => 'nullable|integer', 'driver' => 'nullable|integer', 'format' => 'nullable|string']);
         $status = $f['status'] ?? (empty($f['vr']) ? 'pending' : 'all');
-        $base = Issue::visibleTo($request->user())->where('status', 'approved')->whereNotNull('dispatch_status');
+        $base = Issue::visibleTo($request->user())->where('status', 'approved')->whereNotNull('dispatch_status')
+            ->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v));
         $counts = (clone $base)->groupBy('dispatch_status')->selectRaw('dispatch_status s, COUNT(*) n')->pluck('n', 's');
         $q = $base->with('lines.item', 'destination', 'receiver', 'vehicle', 'driver')
             ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
             ->when($status !== 'all', fn ($q) => $q->where('dispatch_status', $status))
-            ->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))
             ->when($f['vehicle'] ?? null, fn ($q, $v) => $q->where('vehicle_id', $v))->when($f['driver'] ?? null, fn ($q, $v) => $q->where('driver_id', $v))
             ->orderBy('issued_on', $status === 'pending' ? 'asc' : 'desc')->orderByDesc('id');
         if ($format = $f['format'] ?? null) {

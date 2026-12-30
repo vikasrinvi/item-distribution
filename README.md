@@ -46,9 +46,13 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 
 - The **role** decides what a person may do. The **departments** decide which items they may do it with.
 - A person can be limited further to some items of the department.
-- Every item line has its own **VR number**, for example `GR2612-418`: goods received, year 26, month 12, serial number 418 of that month. `GS` is goods sent and `SC` a stock count; the letters can be changed in Settings. Goods received get it when saved, the others when approved. Numbers are never used twice.
-- New goods always need the party, bill number and bill date. **Goods received > Grid like Excel** is for typing or pasting many lines at once.
-- **Goods received > Only where the party or bill is missing** lists old entries that still need these details.
+- Every item line has its own **VR number**, for example `GR2612-418`: goods received, year 26, month 12, serial number 418 of that month. `GS` is goods sent and `SC` a stock count; the letters can be changed in Settings. Every entry gets it as soon as it is saved, also one that waits for approval, and keeps it when it is corrected. Numbers are never used twice.
+- New goods need the party. The bill number and bill date may stay empty. **Goods received > Grid like Excel** is for typing or pasting many lines at once.
+- **Goods received > Only where the party is missing** lists old entries without a party.
+- **Correct this entry** changes date, party, items and quantities of any saved entry, also of an earlier year. The stock of every later day follows. It needs the permission to cancel goods received or to approve goods sent. A closed year stays as it is.
+- **Stock** shows opening, received, issued and closing stock of a financial year. **Reports > Year-wise stock** shows all years. The closing stock of one year is always the opening stock of the next; nothing is carried over by hand.
+- **Item prices** have a first and a last date. Reports use the price of each entry's own date, so an old price that is corrected shows everywhere.
+- **Administration > Change log** shows who changed items, entries and settings. Price changes have their own log.
 - Goods sent show who issued them and who reviewed them. Every report can run from one date to another.
 - The box at the top finds a VR number, gate pass, bill or item. **Help** opens the guide in the language on the screen; its texts are in `resources/help`.
 - **Reports > Excel sheet report** shows the old workbook tab by tab and downloads all its sheets in one Excel file.
@@ -76,6 +80,10 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 - `backup.bat` makes one now. To restore, drag a backup file onto `restore.bat`. It saves the present data first.
 
 ## Update
+
+With Git, in the folder of the system: `git pull`, then `php deploy/setup.php`. Setup makes a backup first, updates the database and keeps your data.
+
+Without Git:
 
 1. Make a backup.
 2. Copy the new files over the old folder and choose **Replace**. Keep `.env`, `storage` and `vendor`.

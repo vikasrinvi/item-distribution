@@ -83,7 +83,7 @@ class StockTest extends RegisterTestCase
     public function test_count_correction_needs_approval_and_a_fresh_balance(): void
     {
         $this->receive(50);
-        $this->actingAs($this->manager)->post('/corrections', ['item_id' => $this->item()->id, 'counted_quantity' => 47, 'reason' => 'Count'])->assertSessionHasNoErrors();
+        $this->actingAs($this->manager)->post('/corrections', ['corrected_on' => '2026-12-28', 'item_id' => $this->item()->id, 'counted_quantity' => 47, 'reason' => 'Count'])->assertSessionHasNoErrors();
         $c = StockCorrection::first();
         $this->assertSame(50.0, $this->stock()->balance($this->item()->id));
         $this->receive(1);
@@ -129,11 +129,10 @@ class StockTest extends RegisterTestCase
         $this->receive(100, '2026-03-01');
         $this->stock()->approveIssue($this->send(10, '2026-03-10'), null);
         $this->stock()->approveIssue($this->send(10, '2026-04-10'), null);
-        $old = FinancialYear::where('name', '2025-26')->first();
         $t = app(ReportService::class)->build('summary', []);
         $this->assertSame(4000.0, (float) end($t->rows)['total']);
         $this->assertNotEmpty($t->notes);
-        $this->actingAs($this->admin)->put('/rates', ['year' => $old->id, 'rate' => [$this->item()->id => 350]]);
+        $this->actingAs($this->admin)->put('/prices', ['from' => '2025-04-01', 'to' => '2026-03-31', 'rate' => [$this->item()->id => 350]])->assertSessionHas('done');
         $t = app(ReportService::class)->build('summary', []);
         $this->assertSame(7500.0, (float) end($t->rows)['total']);
     }

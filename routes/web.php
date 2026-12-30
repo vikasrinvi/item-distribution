@@ -11,13 +11,14 @@ use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\MasterController;
-use App\Http\Controllers\RateController;
+use App\Http\Controllers\PriceController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\YearController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('language/{language}', [AuthController::class, 'language'])->name('language');
@@ -43,7 +44,8 @@ Route::middleware(['auth', 'ready', 'daily.backup'])->group(function () {
     Route::post('receipts', [ReceiptController::class, 'store'])->name('receipts.store')->middleware('can:receipts.create');
     Route::get('receipts/grid', [ReceiptController::class, 'grid'])->name('receipts.grid')->middleware('can:receipts.create');
     Route::post('receipts/grid', [ReceiptController::class, 'storeGrid'])->name('receipts.grid.store')->middleware('can:receipts.create');
-    Route::put('receipts/{receipt}/bill', [ReceiptController::class, 'updateBill'])->name('receipts.bill')->middleware('can:receipts.cancel');
+    Route::get('receipts/{receipt}/edit', [ReceiptController::class, 'edit'])->name('receipts.edit')->whereNumber('receipt')->middleware('can:receipts.cancel');
+    Route::put('receipts/{receipt}', [ReceiptController::class, 'update'])->name('receipts.update')->whereNumber('receipt')->middleware('can:receipts.cancel');
     Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->name('receipts.show')->whereNumber('receipt');
     Route::get('receipts/{receipt}/file', [ReceiptController::class, 'file'])->name('receipts.file');
     Route::post('receipts/{receipt}/cancel', [ReceiptController::class, 'cancel'])->name('receipts.cancel')->middleware('can:receipts.cancel');
@@ -58,6 +60,8 @@ Route::middleware(['auth', 'ready', 'daily.backup'])->group(function () {
     Route::get('issues/{issue}', [IssueController::class, 'show'])->name('issues.show')->whereNumber('issue');
     Route::get('issues/{issue}/gate-pass', [IssueController::class, 'gatePass'])->name('issues.gatepass');
     Route::middleware('can:issues.approve')->group(function () {
+        Route::get('issues/{issue}/correct', [IssueController::class, 'correct'])->name('issues.correct');
+        Route::put('issues/{issue}/correct', [IssueController::class, 'saveCorrection'])->name('issues.correct.save');
         Route::post('issues/{issue}/approve', [IssueController::class, 'approve'])->name('issues.approve');
         Route::post('issues/{issue}/reject', [IssueController::class, 'reject'])->name('issues.reject');
         Route::post('issues/{issue}/cancel', [IssueController::class, 'cancel'])->name('issues.cancel');
@@ -80,11 +84,15 @@ Route::middleware(['auth', 'ready', 'daily.backup'])->group(function () {
     Route::put('lists/{type}/{id}', [MasterController::class, 'update'])->name('masters.update')->whereNumber('id');
     Route::post('lists/{type}/merge', [MasterController::class, 'merge'])->name('masters.merge');
     Route::middleware('can:masters.rates')->group(function () {
-        Route::get('rates', [RateController::class, 'index'])->name('rates.index');
-        Route::put('rates', [RateController::class, 'update'])->name('rates.update');
-        Route::post('rates/copy', [RateController::class, 'copy'])->name('rates.copy');
-        Route::post('years/{year}/close', [RateController::class, 'close'])->name('years.close');
-        Route::post('years/{year}/reopen', [RateController::class, 'reopen'])->name('years.reopen');
+        Route::get('prices', [PriceController::class, 'index'])->name('prices.index');
+        Route::put('prices', [PriceController::class, 'update'])->name('prices.update');
+        Route::get('prices/{item}', [PriceController::class, 'show'])->name('prices.show')->whereNumber('item');
+        Route::post('prices/{item}', [PriceController::class, 'store'])->name('prices.store')->whereNumber('item');
+        Route::put('prices/{item}/{price}', [PriceController::class, 'change'])->name('prices.change');
+        Route::delete('prices/{item}/{price}', [PriceController::class, 'destroy'])->name('prices.destroy');
+        Route::get('years', [YearController::class, 'index'])->name('years.index');
+        Route::post('years/{year}/close', [YearController::class, 'close'])->name('years.close');
+        Route::post('years/{year}/reopen', [YearController::class, 'reopen'])->name('years.reopen');
     });
 
     // Reports

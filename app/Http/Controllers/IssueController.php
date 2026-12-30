@@ -45,7 +45,7 @@ class IssueController extends Controller
         }
 
         return view('issues.index', ['issues' => $q->paginate(30)->withQueryString(), 'items' => Item::visibleTo($request->user())->orderBy('category_id')->orderBy('sort_order')->get(), 'places' => Destination::all()->sortBy('name'),
-            'people' => Person::all()->sortBy('name'), 'counts' => Issue::visibleTo($request->user())->groupBy('status')->selectRaw('status, COUNT(*) n')->pluck('n', 'status')]);
+            'people' => Person::all()->sortBy('name'), 'counts' => Issue::visibleTo($request->user())->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))->groupBy('status')->selectRaw('status, COUNT(*) n')->pluck('n', 'status')]);
     }
 
     public function create()
@@ -80,13 +80,7 @@ class IssueController extends Controller
 
     private function save(Request $request, ?Issue $issue, StockService $stock)
     {
-        $data = $request->validate([
-            'issued_on' => 'required|date|before_or_equal:today|after:2000-01-01',
-            'destination_id' => 'required|exists:destinations,id',
-            'requested_by' => 'nullable|exists:people,id',
-            'received_by' => 'nullable|exists:people,id',
-            'remark' => 'nullable|string|max:1000',
-        ]);
+        $data = $request->validate(['issued_on' => 'required|date|before_or_equal:today|after:2000-01-01'] + self::RULES);
         $lines = $this->lines($request);
         $user = $request->user();
         $do = $request->input('do', 'submit');
@@ -101,6 +95,38 @@ class IssueController extends Controller
         $msg = $do === 'draft' ? __('Draft saved.') : __('Saved. The manager will approve it.');
 
         return $user->isWorker() || ! $user->can('issues.view') ? redirect()->route('mine')->with('done', $msg) : redirect()->route('issues.show', $issue)->with('done', $msg);
+    }
+
+    /** An approved entry is corrected line by line, so its gate pass and VR numbers stay. */
+    public function correct(Request $request, Issue $issue)
+    {
+        $this->mayCorrect($request, $issue);
+        $of = fn (string $class, array $ids) => $class::all()->filter(fn ($x) => $x->is_active || in_array($x->id, $ids, true))->sortBy('name');
+
+        return view('issues.correct', $this->correcting($issue->load('lines.item')) + ['issue' => $issue, 'places' => $of(Destination::class, [$issue->destination_id]), 'people' => $of(Person::class, [$issue->requested_by, $issue->received_by])]);
+    }
+
+    public function saveCorrection(Request $request, Issue $issue, StockService $stock)
+    {
+        $this->mayCorrect($request, $issue);
+        $data = $request->validate(['issued_on' => 'required|date|after:2000-01-01|before_or_equal:'.($issue->dispatched_on?->toDateString() ?? 'today')] + self::RULES);
+        $from = min($issue->issued_on->toDateString(), $data['issued_on']);
+        $issue = $stock->amend($issue, $data, $this->correctedLines($request, $issue));
+
+        return redirect()->route('issues.show', $issue)->with('done', $this->correctedMessage($issue, $from));
+    }
+
+    private const RULES = [
+        'destination_id' => 'required|exists:destinations,id',
+        'requested_by' => 'nullable|exists:people,id',
+        'received_by' => 'nullable|exists:people,id',
+        'remark' => 'nullable|string|max:1000',
+    ];
+
+    private function mayCorrect(Request $request, Issue $issue): void
+    {
+        $this->wholly($request, $issue);
+        abort_unless($issue->status === 'approved', 403);
     }
 
     public function show(Request $request, Issue $issue, StockService $stock)

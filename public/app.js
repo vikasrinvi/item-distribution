@@ -141,6 +141,15 @@
   });
   document.addEventListener('change', syncShow); syncShow();
 
+  // One more empty line when a saved entry is corrected
+  const add = document.querySelector('[data-addline]');
+  if (add) add.addEventListener('click', () => {
+    const body = document.querySelector('[data-lines] tbody'), last = body.lastElementChild, tr = last.cloneNode(true), n = body.rows.length;
+    $$('input,select', tr).forEach(i => { i.name = i.name.replace(/\[\d+\]/, '[' + n + ']'); i.value = ''; });
+    tr.querySelector('b').textContent = add.dataset.new;
+    body.append(tr); tr.querySelector('select').focus();
+  });
+
   // The browser may show month first, so the date is also written in words
   $$('main form:not(.filters) input[type=date]').forEach(d => {
     const w = document.createElement('span'); w.className = 'hint'; d.after(w);
@@ -171,6 +180,36 @@
   });
   // A mouse wheel must not change a quantity by accident
   form.addEventListener('wheel', () => { if (document.activeElement.type === 'number') document.activeElement.blur(); }, { passive: true });
+
+  // Goods received: category first, then the items, then only the chosen ones ask for a quantity
+  const chooser = form.querySelector('[data-chooser]');
+  if (chooser) {
+    chooser.hidden = false;
+    form.classList.add('choosing');
+    const cats = $$('[data-cat]', chooser), chips = $$('[data-pick]', chooser), list = chooser.querySelector('[data-items]'), none = form.querySelector('[data-nothing]');
+    const rowOf = c => rows.find(r => r.dataset.id === c.dataset.pick);
+    const show = () => {
+      rows.forEach(r => { r.hidden = !r.picked; });
+      $$('.pick section', form).forEach(g => { g.hidden = !$$('.item', g).some(r => !r.hidden); });
+      none.hidden = rows.some(r => r.picked);
+      cats.forEach(b => { const n = chips.filter(c => c.dataset.of === b.dataset.cat && rowOf(c).picked).length; b.dataset.n = n || ''; });
+    };
+    const open = cat => {
+      cats.forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === cat));
+      chips.forEach(c => { c.hidden = c.dataset.of !== cat; });
+      list.hidden = false;
+    };
+    cats.forEach(b => b.addEventListener('click', () => open(b.dataset.cat)));
+    chips.forEach(c => {
+      const r = rowOf(c);
+      const set = on => { r.picked = on; c.setAttribute('aria-pressed', on); if (!on) { $$('input', r).forEach(i => { i.value = ''; }); check(r); } };
+      set(qty(r) > 0);
+      c.addEventListener('click', () => { set(!r.picked); show(); });
+    });
+    const first = chips.find(c => rowOf(c).picked);
+    if (first) open(first.dataset.of); else if (cats.length === 1) open(cats[0].dataset.cat);
+    show();
+  }
 
   const find = form.querySelector('[data-find]');
   if (find) find.addEventListener('input', () => {

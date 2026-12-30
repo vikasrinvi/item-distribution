@@ -16,7 +16,7 @@ class Menu
         $list = fn (string $t) => [MasterController::title($t), route('masters.index', $t), $at('masters.*') && $r->route('type') === $t, MasterController::permission($t)];
         $menu = [
             [__('Home'), route('home'), $at('home')],
-            [__('Master data'), [$list('items'), $list('categories'), $list('departments'), $list('suppliers'), $list('people'), [__('Rates and years'), route('rates.index'), $at('rates.*'), 'masters.rates']]],
+            [__('Master data'), [$list('items'), $list('categories'), $list('departments'), $list('suppliers'), $list('people'), [__('Item prices'), route('prices.index'), $at('prices.*'), 'masters.rates'], [__('Financial years'), route('years.index'), $at('years.*'), 'masters.rates']]],
             [__('Dispatch master'), [$list('destinations'), $list('vehicles'), $list('drivers')]],
             [__('Transactions'), [
                 [__('Goods received'), route('receipts.index'), $at('receipts.*'), 'receipts.view'],
@@ -35,7 +35,7 @@ class Menu
                 [__('Users'), route('users.index'), $at('users.*'), 'users.manage'],
                 [__('Roles and permissions'), route('roles.index'), $at('roles.*'), 'roles.manage'],
                 [__('Import and export'), route('data.index'), $at('data.*'), fn () => $u->allows('data.export') || $u->allows('data.import') || $u->allows('data.backup')],
-                [__('Activity'), route('activity'), $at('activity'), 'activity.view'],
+                [__('Change log'), route('activity'), $at('activity'), 'activity.view'],
                 [__('Settings'), route('settings.edit'), $at('settings.*'), 'settings.manage'],
             ]],
         ];

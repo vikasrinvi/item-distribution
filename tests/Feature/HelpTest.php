@@ -106,7 +106,7 @@ class HelpTest extends RegisterTestCase
         $id = $this->item()->id;
         $r = $this->stock()->createReceipt(['received_on' => '2026-12-01', 'type' => 'purchase'], [['item_id' => $id, 'quantity' => 4], ['item_id' => $id, 'quantity' => 6]]);
         $this->stock()->cancelReceipt($r, 'x', null);
-        $rows = array_slice(app(ReportService::class)->build('ledger', ['item' => $id])->rows, 0, 4);
+        $rows = array_slice(app(ReportService::class)->build('ledger', ['item' => $id])->rows, 1, 4);
         $this->assertSame([['GR2612-1', 4.0], ['GR2612-2', 6.0], ['GR2612-1', -4.0], ['GR2612-2', -6.0]], array_map(fn ($x) => [$x['vr'], (float) $x['received']], $rows));
     }
 }

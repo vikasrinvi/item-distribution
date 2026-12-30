@@ -3,8 +3,7 @@
 @can('data.export')<a class="btn main" href="{{ route('data.sheet', request()->only('from', 'to', 'vr')) }}">{{ __('Download all sheets (.xlsx)') }}</a><a class="btn" href="{{ route('data.sheet', ['type' => 'xls'] + request()->only('from', 'to', 'vr')) }}">{{ __('Download .xls (older Excel)') }}</a>@endcan</div>
 <p class="lead" style="margin-bottom:14px">{{ __('The same sheets as "FREE CLOTH DISTRIBUTION GIFT DETAILS", filled from the register up to today. The download has all :n sheets in one file.', ['n' => count($names)]) }}</p>
 <form class="filters"><input type="hidden" name="sheet" value="{{ $at + 1 }}">
-  <div><label for="from">{{ __('From date') }}</label><input id="from" type="date" name="from" value="{{ request('from') }}"></div>
-  <div><label for="to">{{ __('To date') }}</label><input id="to" type="date" name="to" value="{{ request('to') }}"></div>
+  @include('partials.dates')
   <label class="check"><input type="checkbox" name="vr" value="1" @checked(request('vr'))>{{ __('Show VR numbers in notes') }}</label>
   <button class="btn small">{{ __('Show') }}</button>
 </form>

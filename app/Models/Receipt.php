@@ -42,10 +42,10 @@ class Receipt extends Model
         return $this->import_batch_id ? __('Imported by :name', ['name' => $this->creator?->name]) : $this->creator?->name;
     }
 
-    /** Bought goods must name the party and the bill; older entries may not. */
-    public function billMissing(): bool
+    /** Bought goods must name the party; older entries may not. */
+    public function partyMissing(): bool
     {
-        return $this->type === 'purchase' && (! $this->supplier_id || ! $this->invoice_no || ! $this->bill_date);
+        return $this->type === 'purchase' && ! $this->supplier_id;
     }
 
     public function canceller()

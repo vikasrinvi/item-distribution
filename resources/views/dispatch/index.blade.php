@@ -1,12 +1,13 @@
 @php($can = auth()->user()->can('dispatch.manage'))
 <x-layout :title="__('Dispatch and delivery')">
 <div class="head"><h1>{{ __('Dispatch and delivery') }}</h1>@include('partials.download')</div>
-<div class="tabs">@foreach([...\App\Models\Issue::DISPATCH, 'all'] as $s)<a href="{{ route('dispatch.index', ['status' => $s]) }}" @class(['on' => $s === $status])>{{ $s === 'all' ? __('All') : __("dispatch.$s") }} {{ $s === 'all' ? $counts->sum() : ($counts[$s] ?? 0) }}</a>@endforeach</div>
+<div class="tabs">@foreach([...\App\Models\Issue::DISPATCH, 'all'] as $s)<a href="{{ route('dispatch.index', ['status' => $s] + request()->except('page')) }}" @class(['on' => $s === $status])>{{ $s === 'all' ? __('All') : __("dispatch.$s") }} {{ $s === 'all' ? $counts->sum() : ($counts[$s] ?? 0) }}</a>@endforeach</div>
 <form class="filters"><input type="hidden" name="status" value="{{ $status }}">
   <div class="vrbox"><label for="vr">{{ __('VR no.') }}</label><input id="vr" name="vr" value="{{ request('vr') }}" maxlength="30" autocomplete="off" placeholder="{{ \App\Services\Vouchers::series('out', now()->toDateString()) }}-15"></div>
-  <div><label for="from">{{ __('From date') }}</label><input id="from" type="date" name="from" value="{{ request('from') }}"></div><div><label for="to">{{ __('To date') }}</label><input id="to" type="date" name="to" value="{{ request('to') }}"></div>
+  @include('partials.dates')
   @foreach(['vehicle' => [__('Vehicle'), $vehicles], 'driver' => [__('Driver'), $drivers]] as $n => [$l, $os])<div><label for="f{{ $n }}">{{ $l }}</label><select id="f{{ $n }}" name="{{ $n }}"><option value="">{{ __('All') }}</option>@foreach($os as $o)<option value="{{ $o->id }}" @selected(request($n) == $o->id)>{{ $o->name }}</option>@endforeach</select></div>@endforeach
   <button class="btn small">{{ __('Show') }}</button></form>
+@include('partials.ranges')
 @forelse($issues as $i)
 <article class="entry way-{{ $i->dispatch_status }}"><div class="row"><span><b>#{{ $i->gate_pass_no }}</b> @day($i->issued_on) <b>{{ $i->destination->name }}</b></span><span class="tag {{ $i->dispatch_status === 'delivered' ? 'approved' : ($i->dispatch_status === 'pending' ? 'submitted' : '') }}">{{ __('dispatch.'.$i->dispatch_status) }}</span></div>
   <p>@include('partials.lines', ['doc' => $i])</p>

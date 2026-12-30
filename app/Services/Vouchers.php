@@ -10,8 +10,8 @@ use Illuminate\Support\Str;
  * The VR number of every item line that moves stock, for example GR2612-418:
  * GR = goods received, 26 = year, 12 = month, 418 = serial number in that month.
  *
- * Goods received get it when saved, goods sent and stock counts when approved. The month is the month of the entry's
- * own date. A cancelled line keeps its number, and no number is given out twice.
+ * Every line gets it as soon as it is saved, also one that still waits for approval. The month is the month of the
+ * date the line was first saved with. A line keeps its number when it is corrected or cancelled, and no number is given out twice.
  */
 class Vouchers
 {
@@ -38,7 +38,7 @@ class Vouchers
         $ids && self::number($table, $ids, self::series($table === 'receipt_lines' ? 'in' : 'out', $day));
     }
 
-    /** An approved stock count changes the stock too, so it has a number as well. */
+    /** A stock count has a number as well. */
     public static function giveCount(int $id, string $day): void
     {
         self::number('stock_corrections', [$id], self::series('count', $day));
@@ -53,8 +53,8 @@ class Vouchers
                 DB::table($t)->where('vr_no', 'not like', '%-%')->update(['vr_no' => null]);
             }
             $in = DB::table('receipt_lines as l')->join('receipts as d', 'd.id', '=', 'l.receipt_id')->whereNull('l.vr_no')->orderBy('d.received_on')->orderBy('l.id')->get(['l.id', 'd.received_on as day']);
-            $out = DB::table('issue_lines as l')->join('issues as d', 'd.id', '=', 'l.issue_id')->whereNull('l.vr_no')->whereIn('d.status', ['approved', 'cancelled'])->orderBy('d.issued_on')->orderBy('l.id')->get(['l.id', 'd.issued_on as day']);
-            $count = DB::table('stock_corrections')->whereNull('vr_no')->where('status', 'approved')->orderBy('corrected_on')->orderBy('id')->get(['id', 'corrected_on as day']);
+            $out = DB::table('issue_lines as l')->join('issues as d', 'd.id', '=', 'l.issue_id')->whereNull('l.vr_no')->orderBy('d.issued_on')->orderBy('l.id')->get(['l.id', 'd.issued_on as day']);
+            $count = DB::table('stock_corrections')->whereNull('vr_no')->orderBy('corrected_on')->orderBy('id')->get(['id', 'corrected_on as day']);
             foreach (['in' => $in, 'out' => $out, 'count' => $count] as $kind => $rows) {
                 foreach ($rows->groupBy(fn ($r) => substr($r->day, 0, 7)) as $month) {
                     self::number(['in' => 'receipt_lines', 'out' => 'issue_lines', 'count' => 'stock_corrections'][$kind], $month->pluck('id')->all(), self::series($kind, $month->first()->day));

@@ -29,7 +29,8 @@ class VoucherTest extends RegisterTestCase
         $a = $this->receive(50, '2026-12-01');
         $april = $this->receive(5, '2026-04-30');
         $i = $this->stock()->saveIssue(null, ['issued_on' => '2026-12-10', 'destination_id' => $this->place()->id], [['item_id' => $this->item()->id, 'quantity' => 5], ['item_id' => $this->item()->id, 'quantity' => 1]], true);
-        $this->assertSame([null, null], $vr($i));
+        // Numbered at once, although it still waits for approval; approval keeps the number.
+        $this->assertSame(['GS2612-1', 'GS2612-2'], $vr($i));
         $b = $this->receive(20, '2026-12-02', 'mask');
         $this->stock()->approveIssue($i, null);
         $this->stock()->cancelReceipt($b, 'x', null);
@@ -76,8 +77,8 @@ class VoucherTest extends RegisterTestCase
         $this->actingAs($this->manager);
         $this->get('/receipts/grid')->assertOk()->assertSee('griddata');
         $this->grid([])->assertSessionHas('error');
-        $bad = [$this->row(), $this->row(['bill' => '']), $this->row(['bill_date' => '']), $this->row(['party' => '']), $this->row(['item' => 'Umbrella']), $this->row(['quantity' => '']), $this->row(['quantity' => '2.5']), $this->row(['date' => '2026-12-29']), $this->row(['quantity' => '-4'])];
-        $this->grid($bad)->assertRedirect('/receipts/grid')->assertSessionHas('grid_wrong', fn ($w) => array_map(fn ($x) => array_keys($x), $w) === [1 => ['bill'], 2 => ['bill_date'], 3 => ['party'], 4 => ['item'], 5 => ['quantity'], 6 => ['quantity'], 7 => ['date'], 8 => ['quantity']]);
+        $bad = [$this->row(), $this->row(['bill_date' => '31-31']), $this->row(['party' => '']), $this->row(['item' => 'Umbrella']), $this->row(['quantity' => '']), $this->row(['quantity' => '2.5']), $this->row(['date' => '2026-12-29']), $this->row(['quantity' => '-4'])];
+        $this->grid($bad)->assertRedirect('/receipts/grid')->assertSessionHas('grid_wrong', fn ($w) => array_map(fn ($x) => array_keys($x), $w) === [1 => ['bill_date'], 2 => ['party'], 3 => ['item'], 4 => ['quantity'], 5 => ['quantity'], 6 => ['date'], 7 => ['quantity']]);
         $this->assertSame([0, 0], [Receipt::count(), Supplier::where('name_en', 'Panipat Mills')->count()]);
         $this->followingRedirects()->grid($bad)->assertOk()->assertSee('Umbrella')->assertSee('This item is not in your list.');
 
@@ -101,25 +102,28 @@ class VoucherTest extends RegisterTestCase
         Supplier::create(['name_en' => 'Panipat Mills']);
         $this->grid([$this->row()])->assertSessionHas('done');
         $this->post('/receipts', ['received_on' => '2026-12-28', 'type' => 'purchase', 'new_party' => 'X', 'invoice_no' => '1', 'bill_date' => '2026-12-28', 'quantity' => [$this->item()->id => 1]])->assertSessionHasErrors(['supplier_id', 'new_party']);
-        $this->put('/receipts/'.Receipt::first()->id.'/bill', ['supplier_id' => 1, 'invoice_no' => 'Z', 'bill_date' => '2026-12-28'])->assertForbidden();
+        $this->put('/receipts/'.Receipt::first()->id, ['received_on' => '2026-12-28', 'supplier_id' => 1])->assertForbidden();
         $this->actingAs($this->viewer)->get('/receipts/grid')->assertForbidden();
         $this->grid([$this->row()])->assertForbidden();
         $this->actingAs($this->worker)->get('/receipts/grid')->assertOk();
     }
 
-    public function test_missing_bill_details_can_be_completed_without_touching_stock(): void
+    public function test_a_missing_party_can_be_completed_without_touching_stock(): void
     {
         $r = $this->receive(50);
         $this->actingAs($this->manager);
         $this->get('/receipts?missing=1')->assertOk()->assertSee('Sari');
-        $this->get("/receipts/$r->id")->assertSee('The party, bill number or bill date is missing');
-        $this->put("/receipts/$r->id/bill", ['new_party' => 'Savita Ji', 'invoice_no' => '55', 'bill_date' => '2026-12-01'])->assertSessionHas('done');
+        $this->get("/receipts/$r->id")->assertSee('The party of this entry is missing');
+        $line = $r->lines()->first();
+        $this->get("/receipts/$r->id/edit")->assertOk()->assertSee('GR2612-1');
+        $this->put("/receipts/$r->id", ['received_on' => '2026-12-01', 'new_party' => 'Savita Ji', 'invoice_no' => '55', 'line' => [['id' => $line->id, 'item_id' => $line->item_id, 'quantity' => 50], ['id' => '', 'item_id' => '', 'quantity' => '']]])->assertSessionHasNoErrors()->assertSessionHas('done');
+        $this->assertSame(1, \App\Models\StockMovement::count());
         $this->assertSame(['Savita Ji', '55'], [$r->fresh()->supplier->name_en, $r->fresh()->invoice_no]);
         $this->assertSame(50.0, $this->stock()->balance($this->item()->id));
         $this->get('/receipts?missing=1')->assertDontSee('<td>Sari', false);
         $clothes = $this->person('manager', ['Clothes'], 'clothes');
         $mask = $this->receive(5, '2026-12-01', 'mask');
-        $this->actingAs($clothes)->put("/receipts/$mask->id/bill", ['new_party' => 'Q', 'invoice_no' => '1', 'bill_date' => '2026-12-01'])->assertForbidden();
+        $this->actingAs($clothes)->put("/receipts/$mask->id", ['received_on' => '2026-12-01', 'new_party' => 'Q'])->assertForbidden();
     }
 
     public function test_issuer_and_reviewer_are_shown_everywhere(): void

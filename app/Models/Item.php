@@ -34,9 +34,9 @@ class Item extends Model
         return $this->belongsToMany(Department::class);
     }
 
-    public function rates()
+    public function prices()
     {
-        return $this->hasMany(ItemRate::class);
+        return $this->hasMany(ItemPrice::class)->orderBy('from_date');
     }
 
     public function movements()

@@ -2,29 +2,50 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FinancialYear;
 use App\Models\Item;
 use App\Models\StockCorrection;
+use App\Services\Exporter;
 use App\Services\StockService;
 use App\Services\Vouchers;
+use App\Support\Table;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CorrectionController extends Controller
 {
-    public function index(Request $request, StockService $stock)
+    public function index(Request $request, StockService $stock, Exporter $exporter)
     {
-        $vr = $request->input('vr');
+        $f = $request->validate(['vr' => 'nullable|string|max:30', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'item' => 'nullable|integer', 'status' => 'nullable|in:submitted,approved,rejected', 'format' => 'nullable|string']);
+        $ids = $request->user()->itemIds();
+        $q = StockCorrection::with('item', 'creator', 'approver')->when($ids !== null, fn ($q) => $q->whereIn('item_id', $ids))->when($f['vr'] ?? null, fn ($q, $v) => Vouchers::where($q, $v))
+            ->when($f['from'] ?? null, fn ($q, $v) => $q->where('corrected_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('corrected_on', '<=', $v))
+            ->when($f['item'] ?? null, fn ($q, $v) => $q->where('item_id', $v))->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))->orderByDesc('corrected_on')->orderByDesc('id');
+        if ($format = $f['format'] ?? null) {
+            $t = (new Table(__('Stock count'), '', 'stock-count'))->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('item', __('Item'))->column('system', __('In the register'), 'qty')->column('counted', __('Counted'), 'qty')->column('diff', __('Difference'), 'qty')->column('reason', __('Reason'))->column('status', __('Status'));
+            foreach ($q->get() as $c) {
+                $t->row(['vr' => $c->vr_no, 'date' => $c->corrected_on, 'item' => $c->item->name, 'system' => $c->system_quantity, 'counted' => $c->counted_quantity, 'diff' => $c->quantity, 'reason' => $c->reason, 'status' => __('status.'.$c->status)]);
+            }
+
+            return $exporter->respond($t, $format) ?? abort(404);
+        }
 
         return view('stock.corrections', ['items' => Item::with('category')->visibleTo(auth()->user())->active()->where('is_stock_tracked', true)->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order]),
-            'balances' => $stock->balances(), 'corrections' => StockCorrection::with('item', 'creator', 'approver')->when(auth()->user()->itemIds() !== null, fn ($q) => $q->whereIn('item_id', auth()->user()->itemIds()))->when($vr, fn ($q) => Vouchers::where($q, (string) $vr))->latest('id')->paginate(30)->withQueryString()]);
+            'balances' => $stock->balances(), 'corrections' => $q->paginate(30)->withQueryString()]);
     }
 
     public function store(Request $request, StockService $stock)
     {
-        $data = $request->validate(['item_id' => 'required|exists:items,id', 'counted_quantity' => 'required|numeric|min:0|max:9999999', 'reason' => 'required|string|max:250']);
+        $data = $request->validate(['corrected_on' => 'required|date|before_or_equal:today|after:2000-01-01', 'item_id' => 'required|exists:items,id', 'counted_quantity' => 'required|numeric|min:0|max:9999999', 'reason' => 'required|string|max:250']);
         abort_unless($request->user()->mayUse((int) $data['item_id']), 403);
         abort_unless(Item::findOrFail($data['item_id'])->is_stock_tracked, 422);
-        $system = $stock->balance((int) $data['item_id']);
-        StockCorrection::create($data + ['corrected_on' => now()->toDateString(), 'system_quantity' => $system, 'quantity' => round($data['counted_quantity'] - $system, 2), 'status' => 'submitted', 'created_by' => $request->user()->id]);
+        FinancialYear::openForDate($data['corrected_on']);
+        DB::transaction(function () use ($data, $stock, $request) {
+            Vouchers::lock();
+            $system = $stock->balance((int) $data['item_id'], $data['corrected_on']);
+            $c = StockCorrection::create($data + ['system_quantity' => $system, 'quantity' => round($data['counted_quantity'] - $system, 2), 'status' => 'submitted', 'created_by' => $request->user()->id]);
+            Vouchers::giveCount($c->id, $data['corrected_on']);
+        }, 10);
 
         return back()->with('done', __('Count saved. It changes the stock after approval.'));
     }

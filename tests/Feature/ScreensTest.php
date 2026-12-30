@@ -37,7 +37,7 @@ class ScreensTest extends RegisterTestCase
         $this->receive(10);
         $issue = $this->send(1);
         $this->actingAs($this->worker);
-        foreach (['/reports', '/receipts', '/issues', '/corrections', '/lists/items', '/data', '/rates', '/users', '/activity', '/settings', "/issues/$issue->id", '/receipts/'.Receipt::first()->id] as $u) {
+        foreach (['/reports', '/receipts', '/issues', '/corrections', '/lists/items', '/data', '/prices', '/years', '/users', '/activity', '/settings', "/issues/$issue->id", '/receipts/'.Receipt::first()->id] as $u) {
             $this->get($u)->assertForbidden();
         }
     }
@@ -46,10 +46,10 @@ class ScreensTest extends RegisterTestCase
     {
         $this->receive(10);
         $pages = [
-            'reports' => ['/reports', '/reports/stock', '/reports/ledger?item='.$this->item()->id, '/reports/destinations', '/reports/people', '/reports/gatepass', '/receipts', '/issues', '/stock/'.$this->item()->id],
+            'reports' => ['/reports', '/reports/stock', '/reports/years', '/reports/years?from=2026-05-01&to=2026-06-01', '/reports/ledger?item='.$this->item()->id, '/reports/destinations', '/reports/people', '/reports/gatepass', '/receipts', '/issues', '/stock/'.$this->item()->id],
             'shared' => ['/data', '/dispatch', '/report-builder', '/reports'],
             'approve' => ['/corrections', '/lists/items', '/lists/items/create', '/lists/categories', '/lists/suppliers', '/lists/destinations', '/lists/people', '/lists/vehicles', '/lists/drivers'],
-            'admin' => ['/rates', '/users', '/users/create', '/roles', '/roles/create', '/activity', '/settings', '/lists/departments', '/lists/departments/create'],
+            'admin' => ['/prices', '/prices/'.$this->item()->id, '/years', '/activity?kind=items', '/activity?kind=prices', '/activity?kind=entries&from=2026-12-01&to=2026-12-31&item='.$this->item()->id, '/users', '/users/create', '/roles', '/roles/create', '/activity', '/settings', '/lists/departments', '/lists/departments/create'],
         ];
         $may = ['viewer' => ['reports', 'shared'], 'manager' => ['reports', 'shared', 'approve'], 'admin' => ['reports', 'shared', 'approve', 'admin']];
         foreach (['en', 'hi'] as $l) {
@@ -172,12 +172,15 @@ class ScreensTest extends RegisterTestCase
         $this->post('/receipts', $d)->assertSessionHas('repeat');
         $this->post('/receipts', $d + ['same_invoice' => 1])->assertSessionHas('done');
         $this->post('/receipts', ['received_on' => '2026-12-29'] + $d)->assertSessionHasErrors('received_on');
-        foreach (['supplier_id', 'invoice_no', 'bill_date'] as $need) {
-            $this->post('/receipts', [$need => null] + $d)->assertSessionHasErrors($need);
-        }
+        $this->post('/receipts', ['supplier_id' => null] + $d)->assertSessionHasErrors('supplier_id');
         $this->post('/receipts', ['type' => 'return'] + $d)->assertSessionHasErrors('destination_id');
         $this->post('/receipts', ['quantity' => []] + $d + ['same_invoice' => 1])->assertSessionHas('error');
         $this->assertSame(10.0, $this->stock()->balance($this->item()->id));
+        // The bill is not needed, and two receipts without one are not taken for the same bill.
+        foreach ([1, 2] as $_) {
+            $this->post('/receipts', ['invoice_no' => null, 'bill_date' => null] + $d)->assertSessionHasNoErrors()->assertSessionHas('done')->assertSessionMissing('repeat');
+        }
+        $this->assertSame(20.0, $this->stock()->balance($this->item()->id));
     }
 
     public function test_cartons_become_pieces_and_actual_pieces_win(): void

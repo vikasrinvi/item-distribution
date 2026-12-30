@@ -8,10 +8,10 @@ use App\Models\Destination;
 use App\Models\FinancialYear;
 use App\Models\Item;
 use App\Models\ItemCategory;
-use App\Models\ItemRate;
 use App\Models\Setting;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Prices;
 use Illuminate\Database\Seeder;
 
 /** Safe to run again: it only adds what is missing. */
@@ -53,8 +53,8 @@ class DatabaseSeeder extends Seeder
             $cat = ItemCategory::firstOrCreate(['name_en' => $en], ['name_hi' => $hi, 'sort_order' => $c + 1]);
             foreach ($items as $n => $i) {
                 $item = Item::firstOrCreate(['code' => $i[0]], ['category_id' => $cat->id, 'name_en' => $i[1], 'name_hi' => $i[2], 'sort_order' => $n + 1] + ($i[4] ?? []));
-                if ($i[3] !== null) {
-                    ItemRate::firstOrCreate(['item_id' => $item->id, 'financial_year_id' => $fy->id], ['rate' => $i[3]]);
+                if ($i[3] !== null && ! $item->prices()->exists()) {
+                    Prices::set($item->id, $i[3], $fy->starts_on->toDateString());
                 }
             }
         }

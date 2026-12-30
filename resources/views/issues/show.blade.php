@@ -2,6 +2,7 @@
 <x-layout :title="__('Goods sent')">
 <div class="head"><h1 class="dir out">{{ __('Goods sent') }}@if($issue->gate_pass_no) #{{ $issue->gate_pass_no }}@endif</h1><span class="tag {{ $issue->status }}">{{ __('status.'.$issue->status) }}</span>
 @if($issue->gate_pass_no && in_array($issue->status, ['approved', 'cancelled'], true))<a class="btn main" href="{{ route('issues.gatepass', $issue) }}" target="_blank">{{ __('Print gate pass') }}</a>@endif
+@if($issue->status === 'approved' && $whole)@can('issues.approve')<a class="btn" href="{{ route('issues.correct', $issue) }}">{{ __('Correct this entry') }}</a>@endcan @endif
 @if($issue->editable() && $whole)@can('issues.create')<a class="btn" href="{{ route('issues.edit', $issue) }}">{{ __('Change') }}</a>@endcan @endif</div>
 <div class="stack">
 <div class="sheet"><dl class="facts"><dt>{{ __('Where') }}</dt><dd>{{ $issue->destination->name }}</dd><dt>{{ __('Date') }}</dt><dd>@day($issue->issued_on)</dd>
@@ -17,7 +18,7 @@
 @if($issue->canceller)<dt>{{ __('Cancelled by') }}</dt><dd>{{ $issue->canceller->name }}</dd>@endif
 @if($issue->reason)<dt>{{ __('Reason') }}</dt><dd>{{ $issue->reason }}</dd>@endif</dl></div>
 <div class="scroll"><table><thead><tr><th>{{ __('VR no.') }}</th><th>{{ __('Item') }}</th><th class="n">{{ __('Quantity') }}</th>@if($open)<th class="n">{{ __('In stock') }}</th>@endif</tr></thead><tbody>
-@foreach($issue->lines as $l)@php($have = $balances[$l->item_id] ?? 0)<tr @class(['hit' => $l->vr_no && request('vr') == $l->vr_no])><td>@if($l->vr_no)<b title="{{ \App\Services\Vouchers::explain($l->vr_no, 'out') }}">{{ $l->vr_no }}</b>@else<span class="hint">{{ __('After approval') }}</span>@endif</td><td>{{ $l->item->name }}@if($l->cartons) <span class="hint">{{ __(':n cartons', ['n' => \App\Support\Fmt::qty($l->cartons)]) }}</span>@endif</td><td class="n">@qty($l->quantity)</td>@if($open)<td class="n {{ $l->item->is_stock_tracked && $have < $l->quantity ? 'low' : '' }}">@if($l->item->is_stock_tracked)@qty($have)@endif</td>@endif</tr>@endforeach</tbody></table></div>
+@foreach($issue->lines as $l)@php($have = $balances[$l->item_id] ?? 0)<tr @class(['hit' => $l->vr_no && request('vr') == $l->vr_no])><td><b title="{{ \App\Services\Vouchers::explain((string) $l->vr_no, 'out') }}">{{ $l->vr_no }}</b></td><td>{{ $l->item->name }}@if($l->cartons) <span class="hint">{{ __(':n cartons', ['n' => \App\Support\Fmt::qty($l->cartons)]) }}</span>@endif</td><td class="n">@qty($l->quantity)</td>@if($open)<td class="n {{ $l->item->is_stock_tracked && $have < $l->quantity ? 'low' : '' }}">@if($l->item->is_stock_tracked)@qty($have)@endif</td>@endif</tr>@endforeach</tbody></table></div>
 @if($whole)@can('issues.approve')
 @if($open)<form method="post" action="{{ route('issues.approve', $issue) }}">@csrf<button class="btn main big">{{ __('Approve and give gate pass number') }}</button></form>@endif
 @if($issue->status === 'submitted')<details class="more"><summary>{{ __('Send back for correction') }}</summary><form method="post" action="{{ route('issues.reject', $issue) }}" class="sheet">@csrf<label for="r1">{{ __('What is wrong?') }}</label><input id="r1" name="reason" maxlength="250" required><button class="btn bad" style="margin-top:12px">{{ __('Send back') }}</button></form></details>@endif

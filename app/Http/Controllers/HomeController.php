@@ -53,16 +53,18 @@ class HomeController extends Controller
 
     public function mine(Request $request)
     {
-        return view('home.mine', ['entries' => $this->entries($request->user()->id, 60)]);
+        $f = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from']) + ['from' => null, 'to' => null];
+
+        return view('home.mine', ['entries' => $this->entries($request->user()->id, $f['from'] || $f['to'] ? 300 : 60, null, $f)]);
     }
 
     /** Receipts and issues together, newest first. */
-    private function entries(?int $userId, int $n, ?\App\Models\User $me = null)
+    private function entries(?int $userId, int $n, ?\App\Models\User $me = null, array $f = ['from' => null, 'to' => null])
     {
-        $mine = fn ($q) => $q->when($userId, fn ($q) => $q->where('created_by', $userId))->latest('created_at')->latest('id')->limit($n)->get();
+        $mine = fn ($q, string $day) => $q->when($userId, fn ($q) => $q->where('created_by', $userId))->when($f['from'], fn ($q, $v) => $q->where($day, '>=', $v))->when($f['to'], fn ($q, $v) => $q->where($day, '<=', $v))->latest('created_at')->latest('id')->limit($n)->get();
 
-        return $mine(Receipt::visibleTo($me)->with('lines.item', 'supplier', 'destination'))->map(fn ($r) => ['in' => true, 'doc' => $r])
-            ->concat($mine(Issue::visibleTo($me)->with('lines.item', 'destination'))->map(fn ($i) => ['in' => false, 'doc' => $i]))
+        return $mine(Receipt::visibleTo($me)->with('lines.item', 'supplier', 'destination'), 'received_on')->map(fn ($r) => ['in' => true, 'doc' => $r])
+            ->concat($mine(Issue::visibleTo($me)->with('lines.item', 'destination'), 'issued_on')->map(fn ($i) => ['in' => false, 'doc' => $i]))
             ->sortByDesc(fn ($e) => [$e['doc']->created_at->getTimestamp(), $e['doc']->id])->take($n)->values();
     }
 }

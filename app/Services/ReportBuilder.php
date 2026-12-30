@@ -8,7 +8,6 @@ use App\Models\Driver;
 use App\Models\FinancialYear;
 use App\Models\Item;
 use App\Models\ItemCategory;
-use App\Models\ItemRate;
 use App\Models\Person;
 use App\Models\Supplier;
 use App\Models\User;
@@ -380,11 +379,7 @@ class ReportBuilder
     /** Every line of every counted entry, with all its dimensions and figures. */
     private function lines(array $c): \Generator
     {
-        $rates = [];
-        foreach (ItemRate::all() as $r) {
-            $rates[$r->item_id][$r->financial_year_id] = $r->rate;
-        }
-        $years = FinancialYear::all()->keyBy('name');
+        $prices = new Prices;
         $items = Item::all()->keyBy('id');
         $need = array_flip($c['measures']);
         $ids = $this->user?->itemIds();
@@ -415,7 +410,7 @@ class ReportBuilder
                 ->select([...$cols, 'd.issued_on', 'd.requested_by', 'd.received_by', 'd.vehicle_id', 'd.driver_id', 'd.dispatch_status', 'd.approved_by', 'd.import_batch_id']);
             foreach ($q->cursor() as $r) {
                 $t = $time($r->issued_on);
-                $rate = $rates[$r->item_id][$years[$t['fy']]?->id ?? 0] ?? null;
+                $rate = $prices->on($r->item_id, $t['day']);
                 if ($rate === null && isset($need['value'])) {
                     $this->unrated[$items[$r->item_id]->name] = true;
                 }

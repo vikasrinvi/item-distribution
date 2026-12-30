@@ -31,7 +31,7 @@ class ReceiptController extends Controller
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('received_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('received_on', '<=', $v))
             ->when($f['supplier'] ?? null, fn ($q, $v) => $q->where('supplier_id', $v))->when($f['item'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('item_id', $v)))
             ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
-            ->when($f['missing'] ?? null, fn ($q) => $q->where('type', 'purchase')->where('status', 'posted')->where(fn ($q) => $q->whereNull('supplier_id')->orWhereNull('invoice_no')->orWhereNull('bill_date')))
+            ->when($f['missing'] ?? null, fn ($q) => $q->where('type', 'purchase')->where('status', 'posted')->whereNull('supplier_id'))
             ->orderByDesc('received_on')->orderByDesc('id');
         if ($format = $f['format'] ?? null) {
             $t = Templates::table('receipts')->column('vr', __('VR no.'))->column('status', __('Status'))->column('by', __('Entered by'));
@@ -87,7 +87,7 @@ class ReceiptController extends Controller
     {
         $this->mayOpen($request, $receipt);
 
-        return view('receipts.show', ['receipt' => $receipt->load('lines.item', 'supplier', 'destination', 'creator', 'canceller', 'department'), 'suppliers' => Supplier::active()->get()->sortBy('name'),
+        return view('receipts.show', ['receipt' => $receipt->load('lines.item', 'supplier', 'destination', 'creator', 'canceller', 'department'),
             'whole' => $receipt->whollyWithin($request->user())]);
     }
 
@@ -108,15 +108,32 @@ class ReceiptController extends Controller
         return redirect()->route('receipts.show', $receipt)->with('done', __('Cancelled. Stock is corrected.'));
     }
 
-    /** Party and bill of a saved entry. The goods and the stock are not touched. */
-    public function updateBill(Request $request, Receipt $receipt)
+    public function edit(Request $request, Receipt $receipt)
+    {
+        $this->mayCorrect($request, $receipt);
+
+        return view('receipts.edit', $this->correcting($receipt->load('lines.item')) + ['receipt' => $receipt, 'suppliers' => Supplier::all()->sortBy('name')->filter(fn ($s) => $s->is_active || $s->id === $receipt->supplier_id),
+            'places' => Destination::all()->sortBy('name')->filter(fn ($s) => $s->is_active || $s->id === $receipt->destination_id)]);
+    }
+
+    /** Corrects date, party, bill, items and quantities of a saved entry; the ledger follows. */
+    public function update(Request $request, Receipt $receipt, StockService $stock)
+    {
+        $this->mayCorrect($request, $receipt);
+        $data = $request->validate(['received_on' => 'required|date|before_or_equal:today|after:2000-01-01', 'remark' => 'nullable|string|max:1000']
+            + ($receipt->type === 'return' ? ['destination_id' => 'required|exists:destinations,id'] : []));
+        $data += $receipt->type === 'purchase' ? $this->bill($request) : [];
+        $from = min($receipt->received_on->toDateString(), $data['received_on']);
+        $lines = $this->correctedLines($request, $receipt);
+        $receipt = DB::transaction(fn () => $stock->amend($receipt, $this->withParty($data), $lines), 10);
+
+        return redirect()->route('receipts.show', $receipt)->with('done', $this->correctedMessage($receipt, $from));
+    }
+
+    private function mayCorrect(Request $request, Receipt $receipt): void
     {
         abort_unless($receipt->whollyWithin($request->user()), 403, __('This entry has items of another department.'));
-        abort_unless($receipt->status === 'posted' && $receipt->type === 'purchase', 403);
-        $data = $this->bill($request) + $request->validate(['remark' => 'nullable|string|max:1000']);
-        DB::transaction(fn () => $receipt->update($this->withParty($data)));
-
-        return redirect()->route('receipts.show', $receipt)->with('done', __('Bill details saved.'));
+        abort_unless($receipt->status === 'posted', 403);
     }
 
     /** The sheet for typing many lines at once, like Excel. */
@@ -143,7 +160,7 @@ class ReceiptController extends Controller
         $parties = $this->byName(Supplier::all());
         $groups = [];
         foreach ($rows as $n => $r) {
-            $v = Validator::make($r, ['date' => 'required|date_format:Y-m-d|before_or_equal:today|after:2000-01-01', 'party' => 'required|max:150', 'bill' => 'required|max:60', 'bill_date' => 'required|date_format:Y-m-d|before_or_equal:today|after:2000-01-01',
+            $v = Validator::make($r, ['date' => 'required|date_format:Y-m-d|before_or_equal:today|after:2000-01-01', 'party' => 'required|max:150', 'bill' => 'max:60', 'bill_date' => 'nullable|date_format:Y-m-d|before_or_equal:today|after:2000-01-01',
                 'item' => 'required', 'cartons' => 'nullable|numeric|min:0|max:999999', 'quantity' => 'nullable|numeric|min:0|max:9999999', 'remark' => 'max:1000'], [],
                 ['date' => __('Date'), 'party' => __('Party / supplier'), 'bill' => __('Bill number'), 'bill_date' => __('Bill date'), 'item' => __('Item'), 'cartons' => __('Cartons'), 'quantity' => __('Quantity'), 'remark' => __('Remark')]);
             $bad = array_map(fn ($m) => $m[0], $v->errors()->toArray());
@@ -178,7 +195,7 @@ class ReceiptController extends Controller
                 continue;
             }
             $key = implode("\x1f", [$r['date'], Templates::norm($party?->name_en ?? $r['party']), Templates::norm($r['bill']), $r['bill_date']]);
-            $groups[$key] ??= ['data' => ['received_on' => $r['date'], 'type' => 'purchase', 'supplier_id' => $party?->id, 'new_party' => $party ? null : $r['party'], 'invoice_no' => $r['bill'], 'bill_date' => $r['bill_date']], 'lines' => []];
+            $groups[$key] ??= ['data' => ['received_on' => $r['date'], 'type' => 'purchase', 'supplier_id' => $party?->id, 'new_party' => $party ? null : $r['party'], 'invoice_no' => $r['bill'] ?: null, 'bill_date' => $r['bill_date'] ?: null], 'lines' => []];
             $groups[$key]['lines'][] = ['item_id' => $item->id, 'quantity' => $q, 'cartons' => $item->pack_size && $c > 0 ? $c : null, 'remark' => $r['remark'] ?: null];
         }
         $again = fn (string $say, array $more = []) => redirect()->route('receipts.grid')->with(['grid' => $rows->all(), 'grid_wrong' => $wrong, 'error' => $say] + $more);
@@ -191,7 +208,7 @@ class ReceiptController extends Controller
         if (! $request->boolean('same_invoice')) {
             $repeat = [];
             foreach ($groups as $g) {
-                if ($g['data']['supplier_id'] && $old = $this->sameBill($g['data']['supplier_id'], $g['data']['invoice_no'])) {
+                if ($g['data']['supplier_id'] && $g['data']['invoice_no'] && $old = $this->sameBill($g['data']['supplier_id'], $g['data']['invoice_no'])) {
                     $repeat[] = __('Bill :no was already entered on :date.', ['no' => $old->invoice_no, 'date' => Fmt::date($old->received_on)]);
                 }
             }
@@ -230,7 +247,7 @@ class ReceiptController extends Controller
         return $out;
     }
 
-    /** Bought goods always carry a party, a bill number and a bill date. */
+    /** Bought goods name their party. The bill number and bill date may be left empty. */
     private function bill(Request $request): array
     {
         $new = $request->user()->allows('masters.people');
@@ -238,8 +255,8 @@ class ReceiptController extends Controller
         return $request->validate([
             'supplier_id' => ($new ? 'nullable|required_without:new_party' : 'required').'|exists:suppliers,id',
             'new_party' => $new ? 'nullable|string|max:150' : 'prohibited',
-            'invoice_no' => 'required|string|max:60',
-            'bill_date' => 'required|date|before_or_equal:today|after:2000-01-01',
+            'invoice_no' => 'nullable|string|max:60',
+            'bill_date' => 'nullable|date|before_or_equal:today|after:2000-01-01',
         ], ['supplier_id.required_without' => __('Choose the party, or type a new name.')], ['supplier_id' => __('Party / supplier'), 'invoice_no' => __('Bill number'), 'bill_date' => __('Bill date')]);
     }
 
