@@ -2,7 +2,7 @@
 <div class="head"><h1 class="dir in">{{ __('Goods received') }}</h1><span class="tag {{ $receipt->status }}">{{ \App\Support\Fmt::status($receipt->status) }}</span>
 @if($receipt->status === 'posted' && $whole)@can('receipts.cancel')<a class="btn in" href="{{ route('receipts.edit', $receipt) }}">{{ __('Correct this entry') }}</a>@endcan @endif</div>
 <div class="stack">
-<div class="sheet"><dl class="facts"><dt>{{ __('Date') }}</dt><dd>@day($receipt->received_on)</dd><dt>{{ __('Type') }}</dt><dd>{{ __('receipt.'.$receipt->type) }}</dd>
+<div class="sheet"><dl class="facts"><dt>{{ __('Date') }}</dt><dd>@day($receipt->received_on)@unless(auth()->user()->isWorker())@can('stock.view') <a href="{{ route('stock.index', ['from' => (int) \App\Models\FinancialYear::nameFor($receipt->received_on).'-04-01', 'to' => $receipt->received_on->toDateString()]) }}">{{ __('Stock on this date') }}</a>@endcan @endunless</dd><dt>{{ __('Type') }}</dt><dd>{{ __('receipt.'.$receipt->type) }}</dd>
 @if($receipt->supplier)<dt>{{ __('Party / supplier') }}</dt><dd>{{ $receipt->supplier->name }}</dd>@endif
 @if($receipt->destination)<dt>{{ __('Returned from') }}</dt><dd>{{ $receipt->destination->name }}</dd>@endif
 @if($receipt->invoice_no)<dt>{{ __('Bill number') }}</dt><dd>{{ $receipt->invoice_no }}</dd>@endif

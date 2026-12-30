@@ -54,6 +54,36 @@ class NoApprovalTest extends RegisterTestCase
         $this->out('2026-12-29', 1)->assertSessionHasErrors('issued_on');
     }
 
+    public function test_year_department_item_and_date_lead_to_the_stock_of_that_date(): void
+    {
+        $sari = $this->item()->id;
+        $dep = \App\Models\Department::where('name_en', 'Clothes')->value('id');
+        $extra = \App\Models\Department::where('name_en', 'Gifts and other goods')->first();
+        $extra->items()->attach($sari);
+        \App\Models\FinancialYear::forDate('2023-05-01')->update(['closed_at' => now()]);
+        $this->actingAs($this->manager);
+        foreach (['/receipts/create', '/issues/create'] as $u) {
+            $this->get($u)->assertOk()->assertSeeInOrder(['1. Financial year', '2023-24', '2. Department', 'Clothes', '3. Items', 'Sari', '4. Date', '5. Quantity'])->assertSee('2023-24 (Closed)')->assertSee("data-of=\"$extra->id\" data-pick=\"$sari\"", false);
+        }
+        $in = ['type' => 'purchase', 'supplier_id' => \App\Models\Supplier::create(['name_en' => 'Mill'])->id, 'quantity' => [$sari => 50], 'year' => '2024-25'];
+        $this->post('/receipts', $in + ['received_on' => '2025-04-01', 'department_id' => $extra->id])->assertSessionHasErrors('year');
+        $this->post('/receipts', $in + ['received_on' => '2024-08-10', 'department_id' => $extra->id])->assertSessionHasNoErrors()->assertSessionHas('done');
+        $this->out('2024-09-01', 20, ['year' => '2024-25', 'department_id' => $extra->id])->assertSessionHas('done');
+        // A department without the item is not believed.
+        $this->out('2025-06-01', 5, ['year' => '2025-26', 'department_id' => \App\Models\Department::where('name_en', 'Blankets and medical')->value('id')])->assertSessionHas('done');
+        $this->assertSame([$extra->id, $extra->id, $dep], [\App\Models\Receipt::value('department_id'), ...Issue::orderBy('id')->pluck('department_id')->all()]);
+
+        // The day itself, both years, the ledger and the value all follow.
+        foreach (['2024-08-09' => 0.0, '2024-08-10' => 50.0, '2024-09-01' => 30.0, '2025-03-31' => 30.0, '2025-06-01' => 25.0] as $d => $q) {
+            $this->assertSame($q, $this->stock()->balance($sari, $d), $d);
+        }
+        $r = app(ReportService::class);
+        $of = fn ($a, $z) => $r->figures($a, $z)[$sari];
+        $this->assertSame([[0.0, 50.0, 20.0, 30.0], [30.0, 0.0, 5.0, 25.0], [25.0, 0.0, 0.0, 25.0]], array_map(fn ($x) => [$x['opening'], $x['received'], $x['issued'], $x['closing']], [$of('2024-04-01', '2025-03-31'), $of('2025-04-01', '2026-03-31'), $of('2026-04-01', '2027-03-31')]));
+        $this->get('/issues/'.Issue::value('id'))->assertSee('/stock?from=2024-04-01&amp;to=2024-09-01', false);
+        $this->get('/stock?from=2024-04-01&to=2024-09-01')->assertSee('<b>30</b>', false);
+    }
+
     public function test_an_earlier_date_needs_goods_of_that_day_and_leaves_enough_for_later(): void
     {
         $id = $this->item()->id;

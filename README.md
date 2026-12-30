@@ -49,6 +49,7 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 - Every item line has its own **VR number**, for example `GR2612-418`: goods received, year 26, month 12, serial number 418 of that month. `GS` is goods sent and `SC` a stock count; the letters can be changed in Settings. Every entry gets it as soon as it is saved, and keeps it when it is corrected. Numbers are never used twice.
 - New goods need the party. The bill number and bill date may stay empty. **Goods received > Grid like Excel** is for typing or pasting many lines at once.
 - **Goods received > Only where the party is missing** lists old entries without a party.
+- Entries are made in this order: financial year, department, items, date, quantity.
 - **No approval step**: goods sent and stock counts change the stock as soon as they are saved. **Settings > Approval** switches the step with a second person on again.
 - Goods received, goods sent and stock counts can have an earlier date, except in a closed year. Goods sent need enough stock on that day and for all later entries.
 - **Correct this entry** changes date, party, items and quantities of any saved entry, also of an earlier year. The stock of every later day follows. It needs the permission to cancel goods received or to approve goods sent. A closed year stays as it is.

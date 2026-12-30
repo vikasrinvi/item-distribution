@@ -7,7 +7,7 @@
 @if($issue->editable() && $whole)@can('issues.create')<a class="btn" href="{{ route('issues.edit', $issue) }}">{{ __('Change') }}</a>@endcan @endif</div>
 <div class="stack">
 @if(! $approval && $issue->editable())<p class="msg warn">{{ __('This entry is not finished. The stock has not changed yet.') }}</p>@endif
-<div class="sheet"><dl class="facts"><dt>{{ __('Where') }}</dt><dd>{{ $issue->destination->name }}</dd><dt>{{ __('Date') }}</dt><dd>@day($issue->issued_on)</dd>
+<div class="sheet"><dl class="facts"><dt>{{ __('Where') }}</dt><dd>{{ $issue->destination->name }}</dd><dt>{{ __('Date') }}</dt><dd>@day($issue->issued_on)@unless(auth()->user()->isWorker())@can('stock.view') <a href="{{ route('stock.index', ['from' => (int) \App\Models\FinancialYear::nameFor($issue->issued_on).'-04-01', 'to' => $issue->issued_on->toDateString()]) }}">{{ __('Stock on this date') }}</a>@endcan @endunless</dd>
 @if($issue->requester)<dt>{{ __('Requested by') }}</dt><dd>{{ $issue->requester->name }}</dd>@endif
 @if($issue->receiver)<dt>{{ __('Received by') }}</dt><dd>{{ $issue->receiver->name }}</dd>@endif
 @if($issue->remark)<dt>{{ __('Remark') }}</dt><dd>{{ $issue->remark }}</dd>@endif

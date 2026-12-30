@@ -619,9 +619,6 @@
  "Correct goods received": "आया हुआ माल ठीक करें",
  "Save the correction": "सुधार सेव करें",
  "Correct this entry": "यह एंट्री ठीक करें",
- "1. Choose the category": "1. श्रेणी चुनें",
- "2. Choose the items": "2. सामान चुनें",
- "3. Quantity": "3. संख्या",
  "4. Date and party": "4. तारीख और पार्टी",
  "if there is one": "अगर हो",
  "Returned goods, opening stock or photo of the bill": "वापस आया माल, शुरुआती स्टॉक या बिल की फोटो",
@@ -671,7 +668,6 @@
  "To take an item out, make its quantity empty.": "कोई सामान हटाना हो तो उसकी संख्या खाली कर दें।",
  "Change what is wrong and save. The stock of this date and of every later day follows by itself. The VR numbers stay, and the change is kept in the log.": "जो गलत है उसे बदलकर सेव करें। इस तारीख और उसके बाद के हर दिन का स्टॉक अपने आप बदल जाता है। वीआर नंबर वही रहते हैं और बदलाव रिकॉर्ड में रहता है।",
  "If the gate pass was already printed, print it again.": "गेट पास प्रिंट हो चुका हो तो दोबारा प्रिंट करें।",
- "You can choose several items, also from another category.": "एक से ज़्यादा सामान चुन सकते हैं, दूसरी श्रेणी से भी।",
  "Choose an item above. It then appears here.": "ऊपर से सामान चुनें। वह यहाँ दिखेगा।",
  "The party of this entry is missing.": "इस एंट्री में पार्टी नहीं लिखी है।",
  "The date, party and bill are copied from the row above when you choose an item. Rows with the same date, party and bill are saved together. The bill number and bill date may stay empty. Each item gets its VR number when you save.": "सामान चुनते ही तारीख, पार्टी और बिल ऊपर वाली पंक्ति से आ जाते हैं। एक ही तारीख, पार्टी और बिल की पंक्तियाँ एक साथ सेव होती हैं। बिल नंबर और बिल की तारीख खाली रह सकते हैं। सेव करने पर हर सामान को वीआर नंबर मिलता है।",
@@ -695,5 +691,13 @@
  "Count the goods in the store and enter the number. The stock is corrected at once.": "स्टोर में सामान गिनें और संख्या भरें। स्टॉक तुरंत ठीक हो जाता है।",
  "Save to stock": "स्टॉक में सेव करें",
  "Do not use": "इस्तेमाल न करें",
- "status.open": "अधूरी"
+ "status.open": "अधूरी",
+ "1. Financial year": "1. वित्तीय वर्ष",
+ "2. Department": "2. विभाग",
+ "3. Items": "3. सामान",
+ "4. Date and place": "4. तारीख और जगह",
+ "5. Quantity": "5. संख्या",
+ "You can choose several items, also from another department.": "एक से ज़्यादा सामान चुन सकते हैं, दूसरे विभाग से भी।",
+ "The date is not in the year :year.": "यह तारीख साल :year की नहीं है।",
+ "Stock on this date": "इस तारीख का स्टॉक"
 }

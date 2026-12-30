@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Exceptions\RegisterException;
+use App\Models\Department;
+use App\Models\FinancialYear;
 use App\Models\Item;
 use App\Models\Receipt;
 use App\Models\StockCorrection;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 trait ReadsLines
 {
@@ -83,7 +86,45 @@ trait ReadsLines
         $items = Item::with('category')->visibleTo(auth()->user())->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $keep))->get()
             ->sortBy(fn ($i) => [$i->category->sort_order, $i->category_id, $i->sort_order, $i->id]);
 
-        return ['groups' => $items->groupBy('category_id'), 'balances' => app(StockService::class)->balances()];
+        return ['groups' => $items->groupBy('category_id'), 'balances' => app(StockService::class)->balances(), 'years' => $this->yearChoices(), 'departments' => $this->byDepartment($items)];
+    }
+
+    /** The years an entry can be made for, newest first; at least the last five. */
+    private function yearChoices(): array
+    {
+        $today = now()->toDateString();
+        $closed = FinancialYear::whereNotNull('closed_at')->pluck('name')->all();
+        $first = min(substr((string) FinancialYear::min('starts_on') ?: $today, 0, 10), now()->subYears(5)->toDateString());
+
+        return array_reverse(array_map(fn ($y) => ['name' => $y[0], 'from' => ((int) $y[0]).'-04-01', 'to' => $y[2], 'closed' => in_array($y[0], $closed, true)], FinancialYear::spans($first, $today)));
+    }
+
+    /** [department id => [name, items by category]]; an item of two departments is in both. */
+    private function byDepartment($items): array
+    {
+        $out = [];
+        $left = $items->keyBy('id');
+        foreach (Department::active()->with('items:id')->get()->sortBy('id') as $d) {
+            $own = $items->whereIn('id', $d->items->pluck('id'));
+            if ($own->isNotEmpty()) {
+                $out[$d->id] = [$d->name, $own->groupBy('category_id')];
+                $left = $left->except($own->pluck('id')->all());
+            }
+        }
+
+        return $left->isEmpty() ? $out : $out + [0 => [__('Others'), $left->groupBy('category_id')]];
+    }
+
+    /** The chosen year must be the year of the date, and the chosen department must have the first item. */
+    protected function chosen(Request $request, string $date, array $lines): array
+    {
+        $c = $request->validate(['year' => 'nullable|string|max:10', 'department_id' => 'nullable|integer']);
+        if (! empty($c['year']) && $c['year'] !== FinancialYear::nameFor($date)) {
+            throw ValidationException::withMessages(['year' => __('The date is not in the year :year.', ['year' => $c['year']])]);
+        }
+        $ok = ! empty($c['department_id']) && $lines && DB::table('department_item')->where(['department_id' => $c['department_id'], 'item_id' => $lines[0]['item_id']])->exists();
+
+        return $ok ? ['department_id' => (int) $c['department_id']] : [];
     }
 
     /** Active rows with the most used first. */

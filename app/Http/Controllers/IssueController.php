@@ -83,6 +83,7 @@ class IssueController extends Controller
     {
         $data = $request->validate(['issued_on' => 'required|date|before_or_equal:today|after:2000-01-01'] + self::RULES);
         $lines = $this->lines($request);
+        $data += $this->chosen($request, $data['issued_on'], $lines);
         $user = $request->user();
         $do = $request->input('do', 'submit');
         $data += $issue ? [] : ['created_by' => $user->id];

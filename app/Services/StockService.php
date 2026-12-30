@@ -70,7 +70,7 @@ class StockService
             }
             $data += ['reason' => null];
             $data['status'] = $submit ? 'submitted' : 'draft';
-            $data['department_id'] = Issue::departmentFor($lines, auth()->user());
+            $data['department_id'] ??= Issue::departmentFor($lines, auth()->user());
             if ($issue) {
                 $issue = Issue::lockForUpdate()->findOrFail($issue->id);
                 if (! $issue->editable()) {

@@ -204,33 +204,46 @@
     if (date.value !== form.dataset.today) ask();
   }
 
-  // Goods received: category first, then the items, then only the chosen ones ask for a quantity
+  // Year, then department, then its items; only the chosen items ask for a quantity
   const chooser = form.querySelector('[data-chooser]');
   if (chooser) {
     chooser.hidden = false;
     form.classList.add('choosing');
-    const cats = $$('[data-cat]', chooser), chips = $$('[data-pick]', chooser), list = chooser.querySelector('[data-items]'), none = form.querySelector('[data-nothing]');
+    const deps = $$('[data-cat]', chooser), chips = $$('[data-pick]', chooser), years = $$('[data-year]', chooser), none = form.querySelector('[data-nothing]');
+    const yearBox = chooser.querySelector('[name=year]'), depBox = chooser.querySelector('[name=department_id]'), day = form.querySelector('[name=issued_on],[name=received_on]');
+    yearBox.disabled = depBox.disabled = false;
     const rowOf = c => rows.find(r => r.dataset.id === c.dataset.pick);
     const show = () => {
       rows.forEach(r => { r.hidden = !r.picked; });
       $$('.pick section', form).forEach(g => { g.hidden = !$$('.item', g).some(r => !r.hidden); });
       none.hidden = rows.some(r => r.picked);
-      cats.forEach(b => { const n = chips.filter(c => c.dataset.of === b.dataset.cat && rowOf(c).picked).length; b.dataset.n = n || ''; });
+      chips.forEach(c => c.setAttribute('aria-pressed', !!rowOf(c).picked));
+      deps.forEach(b => { b.dataset.n = chips.filter(c => c.dataset.of === b.dataset.cat && rowOf(c).picked).length || ''; });
     };
-    const open = cat => {
-      cats.forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === cat));
-      chips.forEach(c => { c.hidden = c.dataset.of !== cat; });
-      list.hidden = false;
+    const open = dep => {
+      deps.forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === dep));
+      $$('[data-dep]', chooser).forEach(d => { d.hidden = d.dataset.dep !== dep; });
+      chooser.querySelector('[data-items]').hidden = false;
+      depBox.value = dep;
     };
-    cats.forEach(b => b.addEventListener('click', () => open(b.dataset.cat)));
-    chips.forEach(c => {
-      const r = rowOf(c);
-      const set = on => { r.picked = on; c.setAttribute('aria-pressed', on); if (!on) { $$('input', r).forEach(i => { i.value = ''; }); check(r); } };
-      set(qty(r) > 0);
-      c.addEventListener('click', () => { set(!r.picked); show(); });
-    });
-    const first = chips.find(c => rowOf(c).picked);
-    if (first) open(first.dataset.of); else if (cats.length === 1) open(cats[0].dataset.cat);
+    const setYear = y => {
+      years.forEach(b => b.setAttribute('aria-pressed', b === y));
+      yearBox.value = y.dataset.year; day.min = y.dataset.min; day.max = y.dataset.max;
+      // Never guess a day in another year; the person chooses it
+      if (day.value && (day.value < day.min || day.value > day.max)) { day.value = ''; ['input', 'change'].forEach(e => day.dispatchEvent(new Event(e, { bubbles: true }))); }
+    };
+    years.forEach(b => b.addEventListener('click', () => setYear(b)));
+    const now = years.find(b => !b.disabled && (day.value ? b.dataset.min <= day.value && day.value <= b.dataset.max : b.dataset.year === yearBox.value)) || years.find(b => !b.disabled);
+    if (now) setYear(now);
+    deps.forEach(b => b.addEventListener('click', () => open(b.dataset.cat)));
+    rows.forEach(r => { r.picked = qty(r) > 0; });
+    chips.forEach(c => c.addEventListener('click', () => {
+      const r = rowOf(c); r.picked = !r.picked;
+      if (!r.picked) { $$('input', r).forEach(i => { i.value = ''; }); check(r); }
+      show();
+    }));
+    const first = chips.find(c => rowOf(c).picked && c.dataset.of === depBox.value) || chips.find(c => rowOf(c).picked);
+    if (first) open(first.dataset.of); else if (deps.length === 1) open(deps[0].dataset.cat);
     show();
   }
 
@@ -257,6 +270,8 @@
     if (!list.children.length) { const p = form.querySelector('[data-none]'); p.hidden = false; p.scrollIntoView({ block: 'center' }); return; }
     const to = form.querySelector('[data-where]:not([disabled])');
     box.querySelector('[data-to]').textContent = to && to.selectedOptions && to.value ? to.selectedOptions[0].textContent.trim() : '';
+    const on = form.querySelector('[name=issued_on],[name=received_on]').value;
+    box.querySelector('[data-when]').textContent = on ? new Date(on + 'T12:00').toLocaleDateString(document.documentElement.lang + '-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     const yes = box.querySelector('[data-yes]');
     yes.onclick = () => { sure = true; box.close(); form.requestSubmit(e.submitter || undefined); };
     box.showModal(); yes.focus();

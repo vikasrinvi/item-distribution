@@ -240,12 +240,14 @@ tr.hit td { background: var(--wait-tint); } .vrbox { flex: 0 1 120px !important;
 
 [hidden] { display: none !important; }
 
-/* Goods received: category, items, quantity, then date and party */
-.steps > section { margin-top: 18px; } .steps > section:first-of-type { margin-top: 0; } .steps h2 { margin-bottom: 12px; } .steps .pick { margin-top: 0; } .steps [data-items] { margin-top: 22px; } .steps [data-items] .hint { margin-top: 10px; }
+/* Entries: year, department, items, date, quantity */
+.steps > section { margin-top: 18px; } .steps > section:first-of-type { margin-top: 0; } .steps h2 { margin-bottom: 12px; } .steps [data-chooser] > h2:not(:first-child) { margin-top: 24px; } .steps [data-dep] h3 { font-size: 17px; margin: 14px 0 8px; color: var(--soft); } .steps .pick { margin-top: 0; } .steps [data-items] { margin-top: 22px; } .steps [data-items] .hint { margin-top: 10px; }
 .choosing .pick > label, .choosing .pick [data-find] { display: none; }
 .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; } .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .cats button, .chips button { position: relative; border: 2px solid #8b96b3; border-radius: 6px; background: #fff; color: var(--ink); font: 600 19px/1.25 Mukta, sans-serif; cursor: pointer; } .cats button { min-height: 64px; padding: 10px 40px 8px 16px; text-align: left; } .chips button { min-height: 50px; padding: 8px 18px 6px; }
-.cats button:hover, .chips button:hover { border-color: var(--in); } .cats button[aria-pressed=true] { border-color: var(--in); background: var(--in-tint); } .chips button[aria-pressed=true] { border-color: var(--in); background: var(--in); color: #fff; }
-.cats button:not([data-n=""])[data-n]::after { content: attr(data-n); position: absolute; right: 10px; top: 50%; transform: translateY(-50%); min-width: 26px; padding: 3px 7px 1px; border-radius: 13px; background: var(--in); color: #fff; font-size: 16px; text-align: center; }
+.years button { min-height: 44px; } .chips button:disabled { opacity: .5; cursor: not-allowed; }
+.steps { --go: var(--out); --tint: var(--out-tint); } .steps.goods-in { --go: var(--in); --tint: var(--in-tint); }
+.cats button:hover, .chips button:hover { border-color: var(--go); } .cats button[aria-pressed=true] { border-color: var(--go); background: var(--tint); } .chips button[aria-pressed=true] { border-color: var(--go); background: var(--go); color: #fff; }
+.cats button:not([data-n=""])[data-n]::after { content: attr(data-n); position: absolute; right: 10px; top: 50%; transform: translateY(-50%); min-width: 26px; padding: 3px 7px 1px; border-radius: 13px; background: var(--go); color: #fff; font-size: 16px; text-align: center; }
 input.short { width: 140px; min-height: 40px; text-align: right; } .big-t { font-size: 19px; } td.wrap { overflow-wrap: anywhere; min-width: 320px; }
 .lines td { vertical-align: middle; } .lines select { min-width: 220px; } .savebar .inline { width: 100%; }

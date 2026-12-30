@@ -63,6 +63,7 @@ class ReceiptController extends Controller
             'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:8192',
         ]);
         $lines = $this->lines($request);
+        $data += $this->chosen($request, $data['received_on'], $lines);
         if ($data['type'] !== 'return') {
             $data['destination_id'] = null;
         }
