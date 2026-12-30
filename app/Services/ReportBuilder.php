@@ -366,7 +366,7 @@ class ReportBuilder
             return fn (string $k) => $k === '' ? '9' : $k;
         }
         if ($d === 'vr') {
-            return fn (string $k) => $k === '' ? PHP_INT_MAX : (int) $k;
+            return fn (string $k) => $k === '' ? '~' : Vouchers::order($k);
         }
         if (in_array($d, ['item', 'category', 'dispatch', 'dest_type'], true)) {
             $rank = array_flip(array_map('strval', array_keys($names)));

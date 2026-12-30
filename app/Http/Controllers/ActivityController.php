@@ -18,7 +18,7 @@ class ActivityController extends Controller
             ->when($f['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<=', $v.' 23:59:59'))->latest('id')->paginate(50)->withQueryString();
         $vr = [];
         foreach (['Receipt' => ['receipt_lines', 'receipt_id'], 'Issue' => ['issue_lines', 'issue_id'], 'StockCorrection' => ['stock_corrections', 'id']] as $type => [$table, $key]) {
-            foreach (DB::table($table)->whereIn($key, $log->where('record_type', $type)->pluck('record_id'))->whereNotNull('vr_no')->orderBy('vr_no')->get([$key.' as k', 'vr_no']) as $x) {
+            foreach (DB::table($table)->whereIn($key, $log->where('record_type', $type)->pluck('record_id'))->whereNotNull('vr_no')->orderBy('id')->get([$key.' as k', 'vr_no']) as $x) {
                 $vr["$type $x->k"][] = $x->vr_no;
             }
         }

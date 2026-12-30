@@ -196,7 +196,7 @@ class SheetExporter
             return;
         }
         $text = $s->getComment([$c, $r])->getText();
-        $text->createText(($text->getPlainText() === '' ? '' : "\n").'VR '.implode(', ', $n));
+        $text->createText(($text->getPlainText() === '' ? '' : "\n").implode(', ', $n));
     }
 
     private function box(Worksheet $s, string $range, bool $centre = true): void

@@ -7,5 +7,8 @@
 <p><label for="l">{{ __('Logo on the gate pass') }} @if($logo)<span class="hint">{{ __('A logo is set') }}</span>@endif</label><input id="l" type="file" name="logo" accept="image/png,image/jpeg"></p>
 <p><label for="g">{{ __('Next gate pass number') }}</label><input id="g" type="number" name="next_gate_pass" value="{{ old('next_gate_pass', $next) }}" required></p>
 <p class="wide"><label for="d">{{ __('Second backup folder') }} <span class="hint">{{ __('for example D:\ClothBackup on another drive') }}</span></label><input id="d" name="backup_path" value="{{ old('backup_path', $s['backup_path']) }}"></p>
-</div><button class="btn main" style="margin-top:18px">{{ __('Save') }}</button></form>
+</div>
+<fieldset class="vrset"><legend>{{ __('Letters of the VR number') }}</legend><p class="hint">{{ __('Letters, then year and month, then the serial number of that month. A change counts only for new entries.') }}</p><div class="fields">
+@foreach(['vr_in' => ['in', __('Goods received')], 'vr_out' => ['out', __('Goods sent')], 'vr_count' => ['count', __('Stock count')]] as $k => [$kind, $label])<p><label for="{{ $k }}">{{ $label }} <span class="hint">{{ \App\Services\Vouchers::series($kind, now()->toDateString()) }}-15</span></label><input id="{{ $k }}" name="{{ $k }}" value="{{ old($k, $vr[$k]) }}" maxlength="4" pattern="[A-Za-z]{1,4}" style="text-transform:uppercase" required></p>@endforeach
+</div></fieldset><button class="btn main" style="margin-top:18px">{{ __('Save') }}</button></form>
 </x-layout>

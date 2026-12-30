@@ -84,7 +84,7 @@ class ReportService
             ->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('type', __('Type'))->column('party', __('Party / supplier'))->column('bill', __('Bill number'))->column('bill_date', __('Bill date'), 'date')
             ->column('item', __('Item'))->column('qty', __('Quantity'), 'qty')->column('unit', __('Unit'))->column('remark', __('Remark'))->column('by', __('Entered by'));
         $q = $this->between(Receipt::visibleTo(auth()->user())->with('supplier', 'destination', 'creator', 'lines.item')->where('status', 'posted'), 'received_on', $f)
-            ->when($f['vr'], fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('vr_no', $v)))
+            ->when($f['vr'], fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
             ->when($f['supplier'], fn ($q, $v) => $q->where('supplier_id', $v))->orderBy('received_on')->orderBy('id');
 
         return $this->lineRows($t, $q->get(), $f, fn ($r, $l) => ['date' => $r->received_on, 'type' => __('receipt.'.$r->type), 'party' => $r->supplier?->name ?? $r->destination?->name, 'bill' => $r->invoice_no, 'bill_date' => $r->bill_date,
@@ -98,7 +98,7 @@ class ReportService
             ->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('gate', __('Gate pass'))->column('dest', __('Destination'))->column('item', __('Item'))->column('qty', __('Quantity'), 'qty')->column('unit', __('Unit'))
             ->column('person', __('Requested by'))->column('taker', __('Received by'))->column('by', __('Issued by'))->column('review', __('Reviewed by'))->column('remark', __('Remark'));
         $q = $this->between(Issue::visibleTo(auth()->user())->with('destination', 'requester', 'receiver', 'creator', 'approver', 'lines.item')->where('status', 'approved'), 'issued_on', $f)
-            ->when($f['vr'], fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('vr_no', $v)))
+            ->when($f['vr'], fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
             ->when($f['destination'], fn ($q, $v) => $q->where('destination_id', $v))
             ->when($f['person'], fn ($q, $v) => $q->where(fn ($q) => $q->where('requested_by', $v)->orWhere('received_by', $v)))->orderBy('issued_on')->orderBy('id');
 
@@ -112,7 +112,7 @@ class ReportService
         $sum = [];
         foreach ($docs as $d) {
             foreach ($d->lines as $l) {
-                if (($ids !== null && ! in_array($l->item_id, $ids)) || ($f['item'] && $l->item_id != $f['item']) || ($f['vr'] && $l->vr_no != $f['vr'])) {
+                if (($ids !== null && ! in_array($l->item_id, $ids)) || ($f['item'] && $l->item_id != $f['item']) || ($f['vr'] && ! Vouchers::hit($l->vr_no, $f['vr']))) {
                     continue;
                 }
                 $sum[$l->item->unit] = round(($sum[$l->item->unit] ?? 0) + $l->quantity, 2);

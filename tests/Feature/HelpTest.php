@@ -50,24 +50,24 @@ class HelpTest extends RegisterTestCase
         $sari = $this->receive(50);
         $mask = $this->receive(20, '2026-12-02', 'mask');
         $out = $this->stock()->approveIssue($this->send(5), $this->manager->id);
-        $n = (int) $out->lines()->value('vr_no');
-        $this->assertSame(3, $n);
+        $this->assertSame('GS2612-1', $out->lines()->value('vr_no'));
         $this->actingAs($this->manager);
-        foreach (['2', 'VR 2', 'vr-002', 'वीआर २', 'VR no. 2'] as $q) {
-            $this->get('/find?q='.urlencode($q))->assertRedirect("/receipts/$mask->id?vr=2");
+        foreach (['GR2612-2', 'gr2612-2', 'VR GR2612-002', '2612-2', '2', 'VR 2'] as $q) {
+            $this->get('/find?q='.urlencode($q))->assertRedirect("/receipts/$mask->id?vr=GR2612-2");
         }
-        $this->get("/receipts/$mask->id?vr=2")->assertSee('<tr class="hit"', false);
-        $this->get('/find?q=VR+3')->assertRedirect("/issues/$out->id?vr=3");
-        // 1 is a VR number and a gate pass number, so both are offered; "VR 1" is clear.
-        $this->get('/find?q=1')->assertOk()->assertSee('VR no. 1')->assertSee('#1');
-        $this->get('/find?q=VR+1')->assertRedirect("/receipts/$sari->id?vr=1");
+        $this->get("/receipts/$mask->id?vr=GR2612-2")->assertSee('<tr class="hit"', false)->assertSee('number 2 of that month');
+        $this->get('/find?q=GS2612-1')->assertRedirect("/issues/$out->id?vr=GS2612-1");
+        // 1 alone is received, sent and a gate pass; all are offered.
+        $this->get('/find?q=1')->assertOk()->assertSee('GR2612-1')->assertSee('GS2612-1')->assertSee('#1');
+        $this->get('/find?q=GR2612')->assertOk()->assertSee('GR2612-1')->assertSee('GR2612-2')->assertDontSee('GS2612');
+        $this->get('/find?q=GR2612-1')->assertRedirect("/receipts/$sari->id?vr=GR2612-1");
         $this->get('/find?q=sar')->assertOk()->assertSee('Sari')->assertSee('Goods received');
         foreach (['', '999', 'zzz', '%', '0', '99999999999999'] as $q) {
             $this->get('/find?q='.urlencode($q))->assertOk();
         }
         $clothes = $this->person('manager', ['Clothes'], 'clothes');
-        $this->actingAs($clothes)->get('/find?q=VR+2')->assertOk()->assertSee('Nothing found that you may see');
-        $this->actingAs($this->worker)->get('/find?q=VR+1')->assertOk()->assertSee('Nothing found that you may see');
+        $this->actingAs($clothes)->get('/find?q=GR2612-2')->assertOk()->assertSee('Nothing found that you may see');
+        $this->actingAs($this->worker)->get('/find?q=GR2612-1')->assertOk()->assertSee('Nothing found that you may see');
     }
 
     public function test_vr_numbers_are_on_every_list_and_export(): void
@@ -76,28 +76,28 @@ class HelpTest extends RegisterTestCase
         $this->stock()->approveIssue($this->send(5), $this->manager->id);
         $c = StockCorrection::create(['item_id' => $this->item()->id, 'corrected_on' => '2026-12-28', 'system_quantity' => 45, 'counted_quantity' => 44, 'quantity' => -1, 'reason' => 'torn', 'status' => 'submitted']);
         $this->stock()->approveCorrection($c, $this->admin->id);
-        $this->assertSame(3, (int) $c->fresh()->vr_no);
+        $this->assertSame('SC2612-1', $c->fresh()->vr_no);
         $this->actingAs($this->admin);
         foreach (['/', '/dispatch', '/my-entries', '/activity'] as $u) {
             $this->get($u)->assertOk();
         }
-        $this->get('/')->assertSee('VR 1')->assertSee('VR 2');
-        $this->get('/dispatch')->assertSee('VR 2');
-        $this->get('/dispatch?vr=2')->assertSee('Lalitpur');
-        $this->get('/dispatch?vr=1')->assertDontSee('VR 2');
-        $this->get('/find?q=3')->assertRedirect('/corrections?vr=3');
-        $this->get('/corrections?vr=3')->assertSee('torn');
-        $this->get('/receipts?vr=1')->assertSee('class="hit"', false);
-        $this->get('/receipts?vr=2')->assertSee('No entries found.');
-        $this->get('/issues?vr=VR+2')->assertSee('class="hit"', false);
+        $this->get('/')->assertSee('GR2612-1')->assertSee('GS2612-1');
+        $this->get('/dispatch')->assertSee('GS2612-1<', false);
+        $this->get('/dispatch?vr=GS2612-1')->assertSee('Lalitpur');
+        $this->get('/dispatch?vr=GR2612-1')->assertDontSee('GS2612-1<', false);
+        $this->get('/find?q=SC2612-1')->assertRedirect('/corrections?vr=SC2612-1');
+        $this->get('/corrections?vr=SC2612-1')->assertSee('torn');
+        $this->get('/receipts?vr=gr2612-1')->assertSee('class="hit"', false);
+        $this->get('/receipts?vr=GS2612-1')->assertSee('No entries found.');
+        $this->get('/issues?vr=1')->assertSee('class="hit"', false);
         $s = app(ReportService::class);
-        $this->assertSame([1, 2, 3], array_map('intval', array_filter(array_column($s->build('ledger', ['item' => $this->item()->id])->rows, 'vr'))));
-        $this->assertSame('2', $s->build('gatepass', [])->rows[0]['vr']);
-        $this->get('/reports/sent?vr=2')->assertSee('Sari');
+        $this->assertSame(['GR2612-1', 'GS2612-1', 'SC2612-1'], array_values(array_filter(array_column($s->build('ledger', ['item' => $this->item()->id])->rows, 'vr'))));
+        $this->assertSame('GS2612-1', $s->build('gatepass', [])->rows[0]['vr']);
+        $this->get('/reports/sent?vr=GS2612-1')->assertSee('Sari');
         $this->get('/reports/sent?vr=9')->assertSee('No entries found.');
         $this->get('/report-builder?rows[]=vr&rows[]=item&measures[]=sent')->assertOk()->assertSee('VR no.');
-        $this->get('/reports/sheet?vr=1')->assertOk()->assertSee('VR 1');
-        $this->get('/reports/sheet')->assertOk()->assertDontSee('<small>VR 1', false);
+        $this->get('/reports/sheet?vr=1')->assertOk()->assertSee('GR2612-1');
+        $this->get('/reports/sheet')->assertOk()->assertDontSee('GR2612-1');
         $this->get('/data/export')->assertOk();
     }
 
@@ -107,6 +107,6 @@ class HelpTest extends RegisterTestCase
         $r = $this->stock()->createReceipt(['received_on' => '2026-12-01', 'type' => 'purchase'], [['item_id' => $id, 'quantity' => 4], ['item_id' => $id, 'quantity' => 6]]);
         $this->stock()->cancelReceipt($r, 'x', null);
         $rows = array_slice(app(ReportService::class)->build('ledger', ['item' => $id])->rows, 0, 4);
-        $this->assertSame([[1, 4.0], [2, 6.0], [1, -4.0], [2, -6.0]], array_map(fn ($x) => [(int) $x['vr'], (float) $x['received']], $rows));
+        $this->assertSame([['GR2612-1', 4.0], ['GR2612-2', 6.0], ['GR2612-1', -4.0], ['GR2612-2', -6.0]], array_map(fn ($x) => [$x['vr'], (float) $x['received']], $rows));
     }
 }

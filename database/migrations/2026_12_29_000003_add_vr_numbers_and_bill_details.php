@@ -1,6 +1,5 @@
 <?php
 
-use App\Services\Vouchers;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -15,7 +14,6 @@ return new class extends Migration
             $t->string('remark', 1000)->nullable();
         });
         Schema::table('issue_lines', fn (Blueprint $t) => $t->unsignedInteger('vr_no')->nullable()->unique());
-        Vouchers::fill();
     }
 
     public function down(): void

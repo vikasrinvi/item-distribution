@@ -31,12 +31,13 @@ class StockService
     public function createReceipt(array $data, array $lines): Receipt
     {
         return DB::transaction(function () use ($data, $lines) {
+            Vouchers::lock();
             $this->requireLines($lines);
             FinancialYear::openForDate($data['received_on']);
             $receipt = Receipt::create($data + ['status' => 'posted', 'department_id' => Receipt::departmentFor($lines, auth()->user())]);
             $receipt->lines()->createMany($lines);
             $this->post('receipt', $receipt->id, $data['received_on'], $lines, 1);
-            Vouchers::give('receipt_lines', 'receipt_id', $receipt->id);
+            Vouchers::give('receipt_lines', 'receipt_id', $receipt->id, $receipt->received_on->toDateString());
 
             return $receipt;
         }, 10);
@@ -86,6 +87,7 @@ class StockService
     public function approveIssue(Issue $issue, ?int $userId, bool $numbered = true): Issue
     {
         return DB::transaction(function () use ($issue, $userId, $numbered) {
+            Vouchers::lock();
             $issue = Issue::lockForUpdate()->findOrFail($issue->id);
             if (! in_array($issue->status, ['draft', 'submitted'], true)) {
                 throw new RegisterException(__('This entry is not waiting for approval.'));
@@ -100,7 +102,7 @@ class StockService
                 'gate_pass_no' => $numbered ? $this->nextGatePass() : $issue->gate_pass_no,
                 'dispatch_status' => $numbered ? 'pending' : null,
             ]);
-            Vouchers::give('issue_lines', 'issue_id', $issue->id);
+            Vouchers::give('issue_lines', 'issue_id', $issue->id, $issue->issued_on->toDateString());
 
             return $issue;
         }, 10);
@@ -133,6 +135,7 @@ class StockService
     public function approveCorrection(StockCorrection $c, ?int $userId): void
     {
         DB::transaction(function () use ($c, $userId) {
+            Vouchers::lock();
             $c = StockCorrection::lockForUpdate()->findOrFail($c->id);
             if ($c->status !== 'submitted') {
                 throw new RegisterException(__('This entry is not waiting for approval.'));
@@ -146,7 +149,7 @@ class StockService
                 $this->post('correction', $c->id, $c->corrected_on, [['item_id' => $c->item_id, 'quantity' => $c->quantity]], 1);
             }
             $c->update(['status' => 'approved', 'approved_by' => $userId]);
-            Vouchers::giveCount($c->id);
+            Vouchers::giveCount($c->id, $c->corrected_on->toDateString());
         }, 10);
     }
 

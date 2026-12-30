@@ -35,9 +35,6 @@ class ReportController extends Controller
         abort_unless(in_array($name, ReportService::NAMES, true), 404);
         $f = $request->validate(['vr' => 'nullable|string|max:30', 'fy' => 'nullable|integer', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'item' => 'nullable|integer', 'destination' => 'nullable|integer', 'person' => 'nullable|integer', 'supplier' => 'nullable|integer', 'format' => 'nullable|string']);
         abort_if(! empty($f['item']) && ! $request->user()->mayUse((int) $f['item']), 403);
-        if (! empty($f['vr'])) {
-            $f['vr'] = FindController::number($f['vr']) ?? -1;
-        }
         $table = $reports->build($name, $f);
 
         return $exporter->respond($table, $f['format'] ?? null) ?? view('reports.show', [

@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Models\Person;
 use App\Models\Setting;
 use App\Services\Exporter;
+use App\Services\Vouchers;
 use App\Services\Import\Templates;
 use App\Services\StockService;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class IssueController extends Controller
         $ids = $request->user()->itemIds();
         $q = Issue::visibleTo($request->user())->with(['lines' => fn ($l) => $l->when($ids !== null, fn ($l) => $l->whereIn('item_id', $ids))->with('item'), 'destination', 'requester', 'receiver', 'creator', 'approver'])
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))
-            ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('vr_no', FindController::number($v) ?? 0)))
+            ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
             ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))->when($f['destination'] ?? null, fn ($q, $v) => $q->where('destination_id', $v))
             ->when($f['person'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('requested_by', $v)->orWhere('received_by', $v)))
             ->when($f['item'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('item_id', $v)))

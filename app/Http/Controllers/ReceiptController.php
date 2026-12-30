@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Models\Receipt;
 use App\Models\Supplier;
 use App\Services\Exporter;
+use App\Services\Vouchers;
 use App\Services\Import\Templates;
 use App\Services\StockService;
 use App\Support\Fmt;
@@ -29,7 +30,7 @@ class ReceiptController extends Controller
         $q = Receipt::visibleTo($request->user())->with(['lines' => fn ($l) => $l->when($ids !== null, fn ($l) => $l->whereIn('item_id', $ids))->with('item'), 'supplier', 'destination', 'creator'])
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('received_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('received_on', '<=', $v))
             ->when($f['supplier'] ?? null, fn ($q, $v) => $q->where('supplier_id', $v))->when($f['item'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('item_id', $v)))
-            ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('vr_no', FindController::number($v) ?? 0)))
+            ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
             ->when($f['missing'] ?? null, fn ($q) => $q->where('type', 'purchase')->where('status', 'posted')->where(fn ($q) => $q->whereNull('supplier_id')->orWhereNull('invoice_no')->orWhereNull('bill_date')))
             ->orderByDesc('received_on')->orderByDesc('id');
         if ($format = $f['format'] ?? null) {
@@ -210,10 +211,10 @@ class ReceiptController extends Controller
         } catch (RegisterException $e) {
             return $again($e->getMessage());
         }
-        $vr = DB::table('receipt_lines')->whereIn('receipt_id', $made)->selectRaw('MIN(vr_no) a, MAX(vr_no) b')->first();
+        $vr = Vouchers::span(DB::table('receipt_lines')->whereIn('receipt_id', $made)->orderBy('id')->pluck('vr_no')->all());
 
         return redirect()->route($request->user()->can('receipts.view') ? 'receipts.index' : 'mine')
-            ->with('done', __(':n lines saved. VR numbers :a to :b. Stock is updated.', ['n' => $rows->count(), 'a' => $vr->a, 'b' => $vr->b]));
+            ->with('done', __(':n lines saved. VR numbers: :list. Stock is updated.', ['n' => $rows->count(), 'list' => $vr]));
     }
 
     /** Names in both languages, for finding what was typed. */

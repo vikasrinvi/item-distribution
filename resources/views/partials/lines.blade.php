@@ -1,1 +1,1 @@
-@foreach($doc->lines as $l)<span class="ln">@if($l->vr_no)<span class="vr">VR {{ $l->vr_no }}</span> @endif{{ $l->item->name }} {{ \App\Support\Fmt::qty($l->quantity) }}@if(! $loop->last),@endif</span> @endforeach
+@foreach($doc->lines as $l)<span class="ln">@if($l->vr_no)<span class="vr">{{ $l->vr_no }}</span> @endif{{ $l->item->name }} {{ \App\Support\Fmt::qty($l->quantity) }}@if(! $loop->last),@endif</span> @endforeach

@@ -23,25 +23,52 @@ class VoucherTest extends RegisterTestCase
         return $this->post('/receipts/grid', ['rows' => json_encode($rows)] + $more);
     }
 
-    public function test_every_item_line_gets_one_running_number_that_is_never_reused(): void
+    public function test_number_tells_kind_year_month_and_serial(): void
     {
-        $a = $this->receive(50);
-        $i = $this->stock()->saveIssue(null, ['issued_on' => '2026-12-10', 'destination_id' => $this->place()->id], [['item_id' => $this->item()->id, 'quantity' => 5]], true);
-        $this->assertNull($i->lines()->first()->vr_no);
+        $vr = fn ($doc) => $doc->lines()->orderBy('id')->pluck('vr_no')->all();
+        $a = $this->receive(50, '2026-12-01');
+        $april = $this->receive(5, '2026-04-30');
+        $i = $this->stock()->saveIssue(null, ['issued_on' => '2026-12-10', 'destination_id' => $this->place()->id], [['item_id' => $this->item()->id, 'quantity' => 5], ['item_id' => $this->item()->id, 'quantity' => 1]], true);
+        $this->assertSame([null, null], $vr($i));
         $b = $this->receive(20, '2026-12-02', 'mask');
         $this->stock()->approveIssue($i, null);
         $this->stock()->cancelReceipt($b, 'x', null);
-        $c = $this->receive(5);
-        $this->assertSame([1, 2, 3, 4], array_map('intval', [$a->lines()->value('vr_no'), $b->lines()->value('vr_no'), $i->lines()->value('vr_no'), $c->lines()->value('vr_no')]));
+        $c = $this->receive(5, '2026-12-01');
+        $jan = $this->receive(5, '2026-01-05');
+        $this->assertSame([['GR2612-1'], ['GR264-1'], ['GR2612-2'], ['GR2612-3'], ['GS2612-1', 'GS2612-2'], ['GR261-1']], [$vr($a), $vr($april), $vr($b), $vr($c), $vr($i), $vr($jan)]);
 
-        // Entries from before this version are numbered by date.
+        // Plain numbers of the versions before become new ones, by date.
         foreach (['receipt_lines', 'issue_lines'] as $t) {
-            DB::table($t)->update(['vr_no' => null]);
+            foreach (DB::table($t)->pluck('id') as $id) {
+                DB::table($t)->where('id', $id)->update(['vr_no' => ($t === 'issue_lines' ? 100 : 0) + $id]);
+            }
         }
-        \App\Models\Setting::whereKey('next_vr_no')->delete();
+        \App\Models\Setting::where('key', 'like', 'vr%')->delete();
         Vouchers::fill();
-        $this->assertSame([1, 2, 3, 4], array_map('intval', [$a->lines()->value('vr_no'), $c->lines()->value('vr_no'), $b->lines()->value('vr_no'), $i->lines()->value('vr_no')]));
-        $this->assertSame(5, (int) $this->receive(1)->lines()->value('vr_no'));
+        $this->assertSame([['GR2612-1'], ['GR2612-2'], ['GR2612-3'], ['GR264-1'], ['GS2612-1', 'GS2612-2']], [$vr($a), $vr($c), $vr($b), $vr($april), $vr($i)]);
+        Vouchers::fill();
+        $this->assertSame(['GR2612-4'], $vr($this->receive(1, '2026-12-28')));
+
+        // New letters count for new entries only.
+        $this->actingAs($this->admin)->put('/settings', ['organisation_en' => 'X', 'next_gate_pass' => 50, 'vr_in' => 'bl', 'vr_out' => 'GS', 'vr_count' => 'SC'])->assertSessionHasNoErrors();
+        $this->assertSame([['BL2612-1'], ['GR2612-1']], [$vr($this->receive(1, '2026-12-28')), $vr($a)]);
+        $this->put('/settings', ['organisation_en' => 'X', 'next_gate_pass' => 50, 'vr_in' => 'GS', 'vr_out' => 'GS', 'vr_count' => 'S1'])->assertSessionHasErrors(['vr_in', 'vr_count']);
+        $this->get('/settings')->assertOk()->assertSee('BL2612-15');
+    }
+
+    public function test_typed_numbers_are_understood(): void
+    {
+        foreach (['GR2612-15' => 'GR2612-15', ' gr 2612 / 015 ' => 'GR2612-15', 'VR GR2612-15' => 'GR2612-15', 'वीआर GR२६१२-१५' => 'GR2612-15', 'GR2604-7' => 'GR264-7', 'GR2610-7' => 'GR2610-7', '264-418' => '%264-418', '418' => '%-418', 'VR 418' => '%-418', 'GR2612' => 'GR2612-%',
+            'sari' => null, '%' => null, '' => null, '0' => null, 'GR2612-0' => null] as $typed => $want) {
+            $this->assertSame($want, Vouchers::pattern((string) $typed), $typed);
+        }
+        $this->assertTrue(Vouchers::hit('GR2612-15', '15'));
+        $this->assertFalse(Vouchers::hit('GR2612-115', '15'));
+        $x = ['GS2612-2', 'GR2612-10', 'GR264-3', 'GR2612-2', 'GR2712-1'];
+        usort($x, fn ($a, $b) => Vouchers::order($a) <=> Vouchers::order($b));
+        $this->assertSame(['GR264-3', 'GR2612-2', 'GR2612-10', 'GS2612-2', 'GR2712-1'], $x);
+        $this->assertSame('GR2612-1 to GR2612-3, GR2611-9', Vouchers::span(['GR2612-1', 'GR2612-3', 'GR2611-9']));
+        $this->assertSame('Goods received, Apr 2026, number 418 of that month', Vouchers::explain('GR264-418', 'in'));
     }
 
     public function test_grid_saves_rows_as_bills_or_nothing_at_all(): void
@@ -55,11 +82,11 @@ class VoucherTest extends RegisterTestCase
         $this->followingRedirects()->grid($bad)->assertOk()->assertSee('Umbrella')->assertSee('This item is not in your list.');
 
         $this->grid([$this->row(), $this->row(['item' => 'साड़ी', 'quantity' => '3', 'remark' => 'torn box']), $this->row(['item' => 'mask', 'party' => ' panipat  mills ']), $this->row(['bill' => 'B-8', 'item' => 'Ganga Jal 200 ml', 'cartons' => '2', 'quantity' => '']), ['date' => '2026-12-28']])
-            ->assertSessionHas('done', fn ($d) => str_contains($d, '4 lines saved. VR numbers 1 to 4.'));
+            ->assertSessionHas('done', fn ($d) => str_contains($d, '4 lines saved. VR numbers: GR2612-1 to GR2612-4.'));
         $this->assertSame([2, 1], [Receipt::count(), Supplier::where('name_en', 'Panipat Mills')->count()]);
         $r = Receipt::orderBy('id')->first();
         $this->assertSame(['B-7', '2026-12-20', $this->manager->id, 3], [$r->invoice_no, $r->bill_date->toDateString(), $r->created_by, $r->lines()->count()]);
-        $this->assertSame([13.0, 10.0, 120.0], [$this->stock()->balance($this->item()->id), $this->stock()->balance($this->item('mask')->id), (float) ReceiptLine::where('vr_no', 4)->value('quantity')]);
+        $this->assertSame([13.0, 10.0, 120.0], [$this->stock()->balance($this->item()->id), $this->stock()->balance($this->item('mask')->id), (float) ReceiptLine::where('vr_no', 'GR2612-4')->value('quantity')]);
         $this->assertSame(13, (int) app(SheetExporter::class)->build($this->admin)->getSheetByName('plain clothes')->getCell('D3')->getValue());
 
         $this->grid([$this->row()])->assertSessionHas('grid_repeat');
