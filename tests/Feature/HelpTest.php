@@ -21,14 +21,17 @@ class HelpTest extends RegisterTestCase
         foreach (['en', 'hi'] as $l) {
             foreach (Help::labels($l) as $x) {
                 $this->assertArrayHasKey($x, $hi, "$l: $x");
-                $this->assertTrue(str_starts_with($x, 'receipt.') || str_contains($code, "__('$x')"), "$l: no button {$x}");
+                $this->assertTrue(str_starts_with($x, 'receipt.') || str_starts_with($x, 'status.') || str_contains($code, "__('$x')"), "$l: no button {$x}");
             }
         }
-        $en = Help::topics(null, 'en');
-        $h = Help::topics(null, 'hi');
-        $this->assertSame(array_keys($en), array_keys($h));
-        foreach ($en as $k => $t) {
-            $this->assertSame([count($t['steps']), count($t['notes'])], [count($h[$k]['steps']), count($h[$k]['notes'])], $k);
+        foreach (['1', '0'] as $approval) {
+            \App\Models\Setting::put('approval', $approval);
+            $en = Help::topics(null, 'en');
+            $h = Help::topics(null, 'hi');
+            $this->assertSame([array_keys($en), $approval === '1'], [array_keys($h), isset($en['review'])]);
+            foreach ($en as $k => $t) {
+                $this->assertSame([count($t['steps']), count($t['notes'])], [count($h[$k]['steps']), count($h[$k]['notes'])], $k);
+            }
         }
     }
 

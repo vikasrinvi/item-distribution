@@ -678,5 +678,22 @@
  "action.corrected": "ठीक किया",
  "price.added": "नई कीमत",
  "price.changed": "बदली",
- "price.removed": "हटाई"
+ "price.removed": "हटाई",
+ "Correct or cancel goods sent": "भेजा माल ठीक करना या रद्द करना",
+ "With the date :date only :quantity :item can be sent. The stock of that day and the entries after it count.": ":date की तारीख में सिर्फ :quantity :item भेजे जा सकते हैं। उस दिन का स्टॉक और उसके बाद की एंट्रियाँ गिनी जाती हैं।",
+ "Saved. Stock is updated. Gate pass number :no.": "सेव हुआ। स्टॉक बदल गया। गेट पास नंबर :no।",
+ "Count saved. Stock is corrected.": "गिनती सेव हुई। स्टॉक ठीक हो गया।",
+ "Approval": "मंज़ूरी",
+ "A second person must approve goods sent and stock counts": "भेजे माल और स्टॉक गिनती को दूसरा व्यक्ति मंज़ूर करे",
+ "Without the tick the stock changes as soon as an entry is saved.": "निशान न हो तो एंट्री सेव होते ही स्टॉक बदल जाता है।",
+ ":n not finished": ":n अधूरी",
+ "Save to stock and give gate pass number": "स्टॉक में सेव करें और गेट पास नंबर दें",
+ "This entry is not finished. The stock has not changed yet.": "यह एंट्री अधूरी है। स्टॉक अभी नहीं बदला है।",
+ ":n can be sent on this date": "इस तारीख में :n भेज सकते हैं",
+ "Still to do": "बाकी काम",
+ "Finish": "पूरा करें",
+ "Count the goods in the store and enter the number. The stock is corrected at once.": "स्टोर में सामान गिनें और संख्या भरें। स्टॉक तुरंत ठीक हो जाता है।",
+ "Save to stock": "स्टॉक में सेव करें",
+ "Do not use": "इस्तेमाल न करें",
+ "status.open": "अधूरी"
 }

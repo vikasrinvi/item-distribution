@@ -181,6 +181,29 @@
   // A mouse wheel must not change a quantity by accident
   form.addEventListener('wheel', () => { if (document.activeElement.type === 'number') document.activeElement.blur(); }, { passive: true });
 
+  // Goods sent with an earlier date: only what was there then, and is not needed by later entries, can leave
+  const date = form.querySelector('[name=issued_on]');
+  if (out && date && form.dataset.available) {
+    let asked = 0;
+    const ask = () => {
+      if (!/^20\d\d-/.test(date.value)) return;
+      const n = ++asked, old = date.value < form.dataset.today;
+      fetch(form.dataset.available + '?date=' + date.value, { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : Promise.reject()).then(all => {
+        if (n !== asked) return;
+        rows.forEach(r => {
+          const x = all[r.dataset.id]; if (!x) return;
+          r.dataset.have = x.q;
+          const h = r.querySelector('.have'), w = r.querySelector('.wrong');
+          if (h) h.textContent = (old ? form.dataset.sayday : form.dataset.say).replace(':n', x.text);
+          if (w) w.textContent = form.dataset.sayonly.replace(':quantity', x.text);
+          check(r);
+        });
+      }).catch(() => {}); // the server checks again when saving
+    };
+    date.addEventListener('change', ask);
+    if (date.value !== form.dataset.today) ask();
+  }
+
   // Goods received: category first, then the items, then only the chosen ones ask for a quantity
   const chooser = form.querySelector('[data-chooser]');
   if (chooser) {

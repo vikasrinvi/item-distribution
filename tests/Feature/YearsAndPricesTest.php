@@ -123,14 +123,14 @@ class YearsAndPricesTest extends RegisterTestCase
         $this->receive(50, '2026-06-01');
         $l = [['id' => $i->lines()->value('id'), 'item_id' => $this->item()->id, 'quantity' => 15]];
         $this->fix($i, ['issued_on' => '2026-05-01', 'destination_id' => $this->place()->id], $l)->assertSessionHas('done');
-        $l[0]['quantity'] = 16;
+        $l[0]['quantity'] = 51;
         $this->fix($i, ['issued_on' => '2026-05-01', 'destination_id' => $this->place()->id], $l)->assertSessionHas('error');
         $this->assertSame(35.0, $this->stock()->balance($this->item()->id));
     }
 
     public function test_every_entry_has_a_number_also_those_from_before(): void
     {
-        $this->receive(100);
+        $this->receive(100, '2026-11-01');
         $wait = $this->send(5);
         $back = $this->send(5, '2026-11-10');
         $this->stock()->rejectIssue($back, 'x', null);

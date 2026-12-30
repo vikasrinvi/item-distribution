@@ -32,6 +32,16 @@ class StockController extends Controller
             'from' => $from, 'to' => $to, 'fy' => $fy ?? null, 'years' => FinancialYear::orderByDesc('starts_on')->get(), 'now' => ! $to || $to >= now()->toDateString()]);
     }
 
+    /** What can still be sent with a date; the entry form asks again when the date changes. */
+    public function available(Request $request, StockService $stock)
+    {
+        $day = $request->validate(['date' => 'required|date|after:2000-01-01'])['date'];
+        $ids = Item::visibleTo($request->user())->where('is_stock_tracked', true)->pluck('id');
+        $have = $stock->available($day);
+
+        return response()->json($ids->mapWithKeys(fn ($i) => [$i => ['q' => $have[$i] ?? 0, 'text' => \App\Support\Fmt::qty($have[$i] ?? 0)]]));
+    }
+
     public function show(Request $request, Item $item, ReportService $reports, Exporter $exporter)
     {
         abort_unless($request->user()->mayUse($item->id), 403);

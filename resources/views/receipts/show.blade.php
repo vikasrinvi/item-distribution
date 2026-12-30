@@ -1,5 +1,5 @@
 <x-layout :title="__('Goods received')">
-<div class="head"><h1 class="dir in">{{ __('Goods received') }}</h1><span class="tag {{ $receipt->status }}">{{ __('status.'.$receipt->status) }}</span>
+<div class="head"><h1 class="dir in">{{ __('Goods received') }}</h1><span class="tag {{ $receipt->status }}">{{ \App\Support\Fmt::status($receipt->status) }}</span>
 @if($receipt->status === 'posted' && $whole)@can('receipts.cancel')<a class="btn in" href="{{ route('receipts.edit', $receipt) }}">{{ __('Correct this entry') }}</a>@endcan @endif</div>
 <div class="stack">
 <div class="sheet"><dl class="facts"><dt>{{ __('Date') }}</dt><dd>@day($receipt->received_on)</dd><dt>{{ __('Type') }}</dt><dd>{{ __('receipt.'.$receipt->type) }}</dd>

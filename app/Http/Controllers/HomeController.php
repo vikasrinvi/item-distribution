@@ -7,6 +7,7 @@ use App\Models\ImportBatch;
 use App\Models\Issue;
 use App\Models\Item;
 use App\Models\Receipt;
+use App\Models\Setting;
 use App\Models\StockCorrection;
 use App\Services\ReportBuilder;
 use App\Services\ReportService;
@@ -19,7 +20,7 @@ class HomeController extends Controller
     public function index(Request $request, ReportService $reports, StockService $stock)
     {
         if ($request->user()->isWorker()) {
-            return view('home.worker', ['rejected' => Issue::where('created_by', $request->user()->id)->where('status', 'rejected')->count()]);
+            return view('home.worker', ['rejected' => Issue::where('created_by', $request->user()->id)->whereIn('status', Setting::approval() ? ['rejected'] : ['draft', 'submitted', 'rejected'])->count()]);
         }
         $me = $request->user();
         $fy = FinancialYear::forDate(now());

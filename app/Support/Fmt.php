@@ -30,6 +30,14 @@ class Fmt
         return self::group($i).($d === '00' ? '' : '.'.$d);
     }
 
+    /** Name of a status. Without the approval step an entry is simply saved, or not finished yet. */
+    public static function status(string $s): string
+    {
+        $plain = ['approved' => 'posted', 'submitted' => 'open', 'rejected' => 'open'];
+
+        return __('status.'.(\App\Models\Setting::approval() ? $s : $plain[$s] ?? $s));
+    }
+
     /** VR numbers of an entry's lines for one table cell. */
     public static function vrs($lines): string
     {

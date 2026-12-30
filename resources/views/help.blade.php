@@ -1,5 +1,5 @@
 @php($h = fn ($s) => \App\Support\Help::html($s))
-@php($flow = [['in', __('Goods received'), __('Stock goes up')], ['out', __('Goods sent'), __('Waits for approval')], ['out', __('Reviewed'), __('Stock goes down, gate pass')], ['out', __('dispatch.dispatched'), __('With vehicle and driver')], ['in', __('dispatch.delivered'), __('Work finished')]])
+@php($flow = [['in', __('Goods received'), __('Stock goes up')], ...(\App\Models\Setting::approval() ? [['out', __('Goods sent'), __('Waits for approval')], ['out', __('Reviewed'), __('Stock goes down, gate pass')]] : [['out', __('Goods sent'), __('Stock goes down, gate pass')]]), ['out', __('dispatch.dispatched'), __('With vehicle and driver')], ['in', __('dispatch.delivered'), __('Work finished')]])
 <x-layout :title="__('Help')" wide>
 <div class="head"><h1>{{ __('Help') }}</h1><button class="btn small" type="button" onclick="print()">{{ __('Print this guide') }}</button></div>
 <ol class="flow" aria-label="{{ __('How goods move') }}">@foreach($flow as [$c, $t, $s])<li class="{{ $c }}"><b>{{ $t }}</b><span>{{ $s }}</span></li>@endforeach</ol>

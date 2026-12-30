@@ -47,5 +47,6 @@
  "status.rejected": "Sent back",
  "status.submitted": "Waiting",
  "unit.piece": "Pieces",
- "unit.sqft": "Sq. ft."
+ "unit.sqft": "Sq. ft.",
+ "status.open": "Not finished"
 }

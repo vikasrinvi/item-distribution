@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Person;
 use App\Models\Receipt;
+use App\Models\Setting;
 use App\Models\StockCorrection;
 use App\Models\StockMovement;
 use App\Support\Fmt;
@@ -96,7 +97,9 @@ class ReportService
     {
         $t = (new Table(__('Goods sent register'), $this->period($f), 'goods-sent-register'))
             ->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('gate', __('Gate pass'))->column('dest', __('Destination'))->column('item', __('Item'))->column('qty', __('Quantity'), 'qty')->column('unit', __('Unit'))
-            ->column('person', __('Requested by'))->column('taker', __('Received by'))->column('by', __('Issued by'))->column('review', __('Reviewed by'))->column('remark', __('Remark'));
+            ->column('person', __('Requested by'))->column('taker', __('Received by'))->column('by', __('Issued by'));
+        Setting::approval() && $t->column('review', __('Reviewed by'));
+        $t->column('remark', __('Remark'));
         $q = $this->between(Issue::visibleTo(auth()->user())->with('destination', 'requester', 'receiver', 'creator', 'approver', 'lines.item')->where('status', 'approved'), 'issued_on', $f)
             ->when($f['vr'], fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
             ->when($f['destination'], fn ($q, $v) => $q->where('destination_id', $v))
@@ -408,7 +411,7 @@ class ReportService
             ->when($f['destination'], fn ($q, $v) => $q->where('destination_id', $v))->orderBy('gate_pass_no');
         foreach ($q->get() as $i) {
             $t->row(['no' => $i->gate_pass_no, 'date' => $i->issued_on, 'dest' => $i->destination->name, 'person' => $i->requester?->name ?? $i->receiver?->name,
-                'vr' => Fmt::vrs($i->lines), 'items' => $i->lines->map(fn ($l) => $l->item->name.' '.Fmt::qty($l->quantity))->join(', '), 'status' => __('status.'.$i->status), '_url' => route('issues.show', $i->id)]);
+                'vr' => Fmt::vrs($i->lines), 'items' => $i->lines->map(fn ($l) => $l->item->name.' '.Fmt::qty($l->quantity))->join(', '), 'status' => Fmt::status($i->status), '_url' => route('issues.show', $i->id)]);
         }
 
         return $t;

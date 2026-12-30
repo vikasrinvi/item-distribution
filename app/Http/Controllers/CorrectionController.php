@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\FinancialYear;
 use App\Models\Item;
+use App\Models\Setting;
 use App\Models\StockCorrection;
 use App\Services\Exporter;
 use App\Services\StockService;
@@ -24,7 +25,7 @@ class CorrectionController extends Controller
         if ($format = $f['format'] ?? null) {
             $t = (new Table(__('Stock count'), '', 'stock-count'))->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('item', __('Item'))->column('system', __('In the register'), 'qty')->column('counted', __('Counted'), 'qty')->column('diff', __('Difference'), 'qty')->column('reason', __('Reason'))->column('status', __('Status'));
             foreach ($q->get() as $c) {
-                $t->row(['vr' => $c->vr_no, 'date' => $c->corrected_on, 'item' => $c->item->name, 'system' => $c->system_quantity, 'counted' => $c->counted_quantity, 'diff' => $c->quantity, 'reason' => $c->reason, 'status' => __('status.'.$c->status)]);
+                $t->row(['vr' => $c->vr_no, 'date' => $c->corrected_on, 'item' => $c->item->name, 'system' => $c->system_quantity, 'counted' => $c->counted_quantity, 'diff' => $c->quantity, 'reason' => $c->reason, 'status' => \App\Support\Fmt::status($c->status)]);
             }
 
             return $exporter->respond($t, $format) ?? abort(404);
@@ -45,18 +46,19 @@ class CorrectionController extends Controller
             $system = $stock->balance((int) $data['item_id'], $data['corrected_on']);
             $c = StockCorrection::create($data + ['system_quantity' => $system, 'quantity' => round($data['counted_quantity'] - $system, 2), 'status' => 'submitted', 'created_by' => $request->user()->id]);
             Vouchers::giveCount($c->id, $data['corrected_on']);
+            Setting::approval() || $stock->approveCorrection($c, null);
         }, 10);
 
-        return back()->with('done', __('Count saved. It changes the stock after approval.'));
+        return back()->with('done', Setting::approval() ? __('Count saved. It changes the stock after approval.') : __('Count saved. Stock is corrected.'));
     }
 
     public function decide(Request $request, StockCorrection $correction, string $decision, StockService $stock)
     {
         abort_unless($request->user()->mayUse($correction->item_id), 403);
         if ($decision === 'approve') {
-            $stock->approveCorrection($correction, $request->user()->id);
+            $stock->approveCorrection($correction, Setting::approval() ? $request->user()->id : null);
 
-            return back()->with('done', __('Approved. Stock is corrected.'));
+            return back()->with('done', Setting::approval() ? __('Approved. Stock is corrected.') : __('Count saved. Stock is corrected.'));
         }
         abort_unless($correction->status === 'submitted', 422);
         $correction->update(['status' => 'rejected', 'approved_by' => $request->user()->id]);

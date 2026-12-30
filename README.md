@@ -46,9 +46,11 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 
 - The **role** decides what a person may do. The **departments** decide which items they may do it with.
 - A person can be limited further to some items of the department.
-- Every item line has its own **VR number**, for example `GR2612-418`: goods received, year 26, month 12, serial number 418 of that month. `GS` is goods sent and `SC` a stock count; the letters can be changed in Settings. Every entry gets it as soon as it is saved, also one that waits for approval, and keeps it when it is corrected. Numbers are never used twice.
+- Every item line has its own **VR number**, for example `GR2612-418`: goods received, year 26, month 12, serial number 418 of that month. `GS` is goods sent and `SC` a stock count; the letters can be changed in Settings. Every entry gets it as soon as it is saved, and keeps it when it is corrected. Numbers are never used twice.
 - New goods need the party. The bill number and bill date may stay empty. **Goods received > Grid like Excel** is for typing or pasting many lines at once.
 - **Goods received > Only where the party is missing** lists old entries without a party.
+- **No approval step**: goods sent and stock counts change the stock as soon as they are saved. **Settings > Approval** switches the step with a second person on again.
+- Goods received, goods sent and stock counts can have an earlier date, except in a closed year. Goods sent need enough stock on that day and for all later entries.
 - **Correct this entry** changes date, party, items and quantities of any saved entry, also of an earlier year. The stock of every later day follows. It needs the permission to cancel goods received or to approve goods sent. A closed year stays as it is.
 - **Stock** shows opening, received, issued and closing stock of a financial year. **Reports > Year-wise stock** shows all years. The closing stock of one year is always the opening stock of the next; nothing is carried over by hand.
 - **Item prices** have a first and a last date. Reports use the price of each entry's own date, so an old price that is corrected shows everywhere.

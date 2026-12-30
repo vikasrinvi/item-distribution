@@ -47,6 +47,18 @@ class Permissions
         ],
     ];
 
+    /** Wording and choice follow the approval step: [permission => label] of a group, without those that have no use now. */
+    public static function shown(string $group): array
+    {
+        $all = self::GROUPS[$group];
+        if (! \App\Models\Setting::approval()) {
+            unset($all['stock.approve']);
+            isset($all['issues.approve']) && $all['issues.approve'] = 'Correct or cancel goods sent';
+        }
+
+        return $all;
+    }
+
     /** Roles made on a new system. The admin role always has every permission. */
     public const ROLES = [
         'admin' => ['Admin', 'एडमिन', 'office', '*'],

@@ -71,6 +71,7 @@ Route::middleware(['auth', 'ready', 'daily.backup'])->group(function () {
     Route::put('dispatch/{issue}', [DispatchController::class, 'update'])->name('dispatch.update')->middleware('can:dispatch.manage');
 
     Route::get('stock', [StockController::class, 'index'])->name('stock.index')->middleware('can:stock.view');
+    Route::get('stock/available', [StockController::class, 'available'])->name('stock.available')->middleware('can:issues.create');
     Route::get('stock/{item}', [StockController::class, 'show'])->name('stock.show')->whereNumber('item')->middleware('can:reports.view');
     Route::get('corrections', [CorrectionController::class, 'index'])->name('corrections.index')->middleware('can:stock.count');
     Route::post('corrections', [CorrectionController::class, 'store'])->name('corrections.store')->middleware('can:stock.count');

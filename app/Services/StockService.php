@@ -66,7 +66,7 @@ class StockService
             $this->requireLines($lines);
             FinancialYear::openForDate($data['issued_on']);
             if ($submit) {
-                $this->requireStock($lines);
+                $this->requireStock($lines, Carbon::parse($data['issued_on'])->toDateString());
             }
             $data += ['reason' => null];
             $data['status'] = $submit ? 'submitted' : 'draft';
@@ -181,14 +181,17 @@ class StockService
         return $doc->lines()->with('item')->orderBy('id')->get()->map(fn ($l) => trim("$l->vr_no {$l->item->name_en} ".Fmt::qty($l->quantity)))->join(', ');
     }
 
-    /** Stock in and out of an item per day, oldest first. A locking read, for the reason given below. */
+    /**
+     * Stock in and out of an item per day, oldest first. It must be a locking read. MySQL otherwise answers from the snapshot
+     * taken when the transaction began, and would miss goods that another user sent a moment ago.
+     */
     private function byDay(int $item): array
     {
         return StockMovement::where('item_id', $item)->groupBy('moved_on')->orderBy('moved_on')->selectRaw('moved_on d, SUM(quantity) q')->lockForUpdate()->toBase()->get()
             ->mapWithKeys(fn ($r) => [substr($r->d, 0, 10) => (float) $r->q])->all();
     }
 
-    /** A correction may not leave a day with less than nothing, unless that day was already as low before it. */
+    /** A correction may not leave a day with less than nothing, except on days the old register already had below zero. */
     private function requireNoWorse(Item $item, array $before, array $after): void
     {
         $days = array_unique([...array_keys($before), ...array_keys($after)]);
@@ -197,7 +200,7 @@ class StockService
         foreach ($days as $d) {
             $b = round($b + ($before[$d] ?? 0), 2);
             $a = round($a + ($after[$d] ?? 0), 2);
-            if ($a < 0 && $a < $b) {
+            if ($a < 0 && $a < $b && ($b >= 0 || $d === end($days))) {
                 throw new RegisterException(__('Not saved: with this change the stock of :item would be :quantity on :date. More goods were sent than would be there.', ['item' => $item->name, 'quantity' => Fmt::qty($a), 'date' => Fmt::date($d)]));
             }
         }
@@ -267,10 +270,10 @@ class StockService
         foreach ($lines as $l) {
             $item = $items[$l['item_id']];
             $q = round($sign * $l['quantity'], 2);
-            $this->write($type, $id, $day, [$l], $sign, $reversal);
             if ($q < 0 && $item->is_stock_tracked && ! self::$allowNegativeHistory) {
-                $this->requireNeverNegative($item, $day, -$q);
+                $this->requireRoom($item, $day, -$q);
             }
+            $this->write($type, $id, $day, [$l], $sign, $reversal);
         }
     }
 
@@ -278,33 +281,60 @@ class StockService
     public static bool $allowNegativeHistory = false;
 
     /**
-     * These sums must be locking reads. MySQL otherwise answers from the snapshot taken when the
-     * transaction began, and would miss goods that another user sent a moment ago.
+     * How much may still leave with a date: the lowest balance from that day until now, so later entries keep their goods.
+     * Days that are below zero already are left out. The old register has a few, because its order within a month was not
+     * reliable; they would otherwise block every earlier date. The balance of today always counts.
+     *
+     * @param array<string, float> $byDay
      */
-    private function requireNeverNegative(Item $item, string $day, float $asked): void
+    private static function room(array $byDay, string $day): float
     {
-        $running = (float) StockMovement::where('item_id', $item->id)->where('moved_on', '<', $day)->lockForUpdate()->sum('quantity');
-        $lowest = INF;
-        $days = StockMovement::where('item_id', $item->id)->where('moved_on', '>=', $day)
-            ->groupBy('moved_on')->orderBy('moved_on')->selectRaw('moved_on d, SUM(quantity) q')->lockForUpdate()->toBase()->get();
-        foreach ($days as $row) {
-            $running = round($running + $row->q, 2);
-            $lowest = min($lowest, $running);
+        $all = round(array_sum($byDay), 2);
+        $room = $all;
+        $running = 0.0;
+        $open = false;
+        foreach ($byDay as $d => $q) {
+            if ($d > $day && ! $open) {
+                $open = true;
+                $running >= 0 && $room = min($room, $running);
+            }
+            $running = round($running + $q, 2);
+            $d >= $day && $running >= 0 && $room = min($room, $running);
         }
-        if ($lowest < 0) {
-            throw new RegisterException(__('Only :quantity :item available.', ['quantity' => Fmt::qty(max(0, $lowest + $asked)), 'item' => $item->name]));
+
+        return $room;
+    }
+
+    /** What may leave with a date, for every item: [item_id => quantity]. */
+    public function available(string $day): array
+    {
+        $by = [];
+        foreach (StockMovement::groupBy('item_id', 'moved_on')->orderBy('moved_on')->selectRaw('item_id, moved_on d, SUM(quantity) q')->toBase()->get() as $r) {
+            $by[$r->item_id][substr($r->d, 0, 10)] = (float) $r->q;
+        }
+
+        return array_map(fn ($x) => max(0.0, self::room($x, $day)), $by);
+    }
+
+    private function requireRoom(Item $item, string $day, float $asked): void
+    {
+        $room = self::room($this->byDay($item->id), $day);
+        if ($asked > $room + 0.001) {
+            $x = ['quantity' => Fmt::qty(max(0, $room)), 'item' => $item->name];
+            throw new RegisterException($day < now()->toDateString() && $room < $this->balance($item->id)
+                ? __('With the date :date only :quantity :item can be sent. The stock of that day and the entries after it count.', $x + ['date' => Fmt::date($day)])
+                : __('Only :quantity :item available.', $x));
         }
     }
 
-    private function requireStock(array $lines): void
+    private function requireStock(array $lines, string $day): void
     {
-        $have = $this->balances();
-        $items = Item::whereIn('id', array_column($lines, 'item_id'))->get()->keyBy('id');
+        $sum = [];
         foreach ($lines as $l) {
-            $item = $items[$l['item_id']];
-            if ($item->is_stock_tracked && $l['quantity'] > ($have[$item->id] ?? 0)) {
-                throw new RegisterException(__('Only :quantity :item available.', ['quantity' => Fmt::qty(max(0, $have[$item->id] ?? 0)), 'item' => $item->name]));
-            }
+            $sum[$l['item_id']] = ($sum[$l['item_id']] ?? 0) + $l['quantity'];
+        }
+        foreach (Item::whereIn('id', array_keys($sum))->where('is_stock_tracked', true)->orderBy('id')->lockForUpdate()->get() as $item) {
+            $this->requireRoom($item, $day, $sum[$item->id]);
         }
     }
 

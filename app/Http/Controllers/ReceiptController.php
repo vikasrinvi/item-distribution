@@ -38,7 +38,7 @@ class ReceiptController extends Controller
             foreach ($q->get() as $r) {
                 foreach ($r->lines as $l) {
                     $t->row(['date' => $r->received_on, 'item' => $l->item->name, 'quantity' => $l->quantity, 'type' => __('receipt.'.$r->type), 'supplier' => $r->supplier?->name,
-                        'destination' => $r->destination?->name, 'invoice' => $r->invoice_no, 'bill_date' => $r->bill_date, 'remark' => $l->remark ?: $r->remark, 'vr' => $l->vr_no, 'status' => __('status.'.$r->status), 'by' => $r->enteredBy()]);
+                        'destination' => $r->destination?->name, 'invoice' => $r->invoice_no, 'bill_date' => $r->bill_date, 'remark' => $l->remark ?: $r->remark, 'vr' => $l->vr_no, 'status' => Fmt::status($r->status), 'by' => $r->enteredBy()]);
                 }
             }
 

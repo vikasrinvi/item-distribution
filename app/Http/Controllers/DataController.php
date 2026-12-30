@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Models\ItemPrice;
 use App\Models\Person;
 use App\Models\Receipt;
+use App\Models\Setting;
 use App\Models\StockCorrection;
 use App\Models\Supplier;
 use App\Services\BackupService;
@@ -89,18 +90,19 @@ class DataController extends Controller
         $receipts = Templates::table('receipts')->column('vr', __('VR no.'))->column('status', __('Status'));
         foreach (Receipt::visibleTo($me)->with($lines + ['supplier' => fn ($q) => $q, 'destination' => fn ($q) => $q])->orderBy('received_on')->orderBy('id')->get() as $r) {
             foreach ($r->lines as $l) {
-                $receipts->row(['vr' => $l->vr_no, 'bill_date' => $r->bill_date, 'date' => $r->received_on, 'item' => $l->item->name, 'quantity' => $l->quantity, 'type' => __('receipt.'.$r->type), 'supplier' => $r->supplier?->name, 'destination' => $r->destination?->name, 'invoice' => $r->invoice_no, 'remark' => $l->remark ?: $r->remark, 'status' => __('status.'.$r->status)]);
+                $receipts->row(['vr' => $l->vr_no, 'bill_date' => $r->bill_date, 'date' => $r->received_on, 'item' => $l->item->name, 'quantity' => $l->quantity, 'type' => __('receipt.'.$r->type), 'supplier' => $r->supplier?->name, 'destination' => $r->destination?->name, 'invoice' => $r->invoice_no, 'remark' => $l->remark ?: $r->remark, 'status' => \App\Support\Fmt::status($r->status)]);
             }
         }
-        $issues = Templates::table('issues')->column('vr', __('VR no.'))->column('by', __('Issued by'))->column('review', __('Reviewed by'))->column('no', __('Gate pass number'))->column('status', __('Status'));
+        $issues = Templates::table('issues')->column('vr', __('VR no.'))->column('by', __('Issued by'))->column('no', __('Gate pass number'))->column('status', __('Status'));
+        Setting::approval() && $issues->column('review', __('Reviewed by'));
         foreach (Issue::visibleTo($me)->with($lines + array_fill_keys(['destination', 'requester', 'receiver', 'creator', 'approver'], fn ($q) => $q))->orderBy('issued_on')->orderBy('id')->get() as $i) {
             foreach ($i->lines as $l) {
-                $issues->row(['vr' => $l->vr_no, 'by' => $i->issuedBy(), 'review' => $i->reviewedBy(), 'date' => $i->issued_on, 'destination' => $i->destination->name, 'item' => $l->item->name, 'quantity' => $l->quantity, 'requested_by' => $i->requester?->name, 'received_by' => $i->receiver?->name, 'remark' => $i->remark, 'no' => $i->gate_pass_no, 'status' => __('status.'.$i->status)]);
+                $issues->row(['vr' => $l->vr_no, 'by' => $i->issuedBy(), 'review' => $i->reviewedBy(), 'date' => $i->issued_on, 'destination' => $i->destination->name, 'item' => $l->item->name, 'quantity' => $l->quantity, 'requested_by' => $i->requester?->name, 'received_by' => $i->receiver?->name, 'remark' => $i->remark, 'no' => $i->gate_pass_no, 'status' => \App\Support\Fmt::status($i->status)]);
             }
         }
         $corrections = (new Table(__('Stock corrections')))->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('item', __('Item'))->column('system', __('In the register'), 'qty')->column('counted', __('Counted'), 'qty')->column('diff', __('Difference'), 'qty')->column('reason', __('Reason'))->column('status', __('Status'));
         foreach (StockCorrection::with('item')->when($ids !== null, fn ($q) => $q->whereIn('item_id', $ids))->orderBy('id')->get() as $c) {
-            $corrections->row(['vr' => $c->vr_no, 'date' => $c->corrected_on, 'item' => $c->item->name, 'system' => $c->system_quantity, 'counted' => $c->counted_quantity, 'diff' => $c->quantity, 'reason' => $c->reason, 'status' => __('status.'.$c->status)]);
+            $corrections->row(['vr' => $c->vr_no, 'date' => $c->corrected_on, 'item' => $c->item->name, 'system' => $c->system_quantity, 'counted' => $c->counted_quantity, 'diff' => $c->quantity, 'reason' => $c->reason, 'status' => \App\Support\Fmt::status($c->status)]);
         }
         $rates = (new Table(__('Item prices')))->column('item', __('Item'))->column('rate', __('Price (Rs.)'), 'money')->column('from', __('From date'), 'date')->column('to', __('To date'), 'date');
         $all = ItemPrice::orderBy('from_date')->get()->groupBy('item_id');

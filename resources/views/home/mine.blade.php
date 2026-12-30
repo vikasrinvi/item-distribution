@@ -5,9 +5,9 @@
 @forelse($entries as ['in' => $in, 'doc' => $d])
 <div @class(['entry', 'in' => $in])>
   <div class="row"><span><span class="dir {{ $in ? 'in' : 'out' }}">{{ $in ? __('Goods received') : __('Goods sent') }}</span> @day($in ? $d->received_on : $d->issued_on)</span>
-    <span class="tag {{ $d->status }}">{{ __('status.'.$d->status) }}</span></div>
+    <span class="tag {{ $d->status }}">{{ \App\Support\Fmt::status($d->status) }}</span></div>
   <p>@include('partials.lines', ['doc' => $d])@if(! $in || $d->destination)<br>{{ $d->destination->name }}@endif</p>
-  @if(! $in && $d->status === 'rejected')<p class="low">{{ __('Reason') }}: {{ $d->reason }}</p>@endif
+  @if(! $in && $d->status === 'rejected' && \App\Models\Setting::approval())<p class="low">{{ __('Reason') }}: {{ $d->reason }}</p>@endif
   <div class="row" style="justify-content:flex-start;margin-top:8px">
     @if(! $in && $d->editable())<a class="btn small" href="{{ route('issues.edit', $d) }}">{{ $d->status === 'rejected' ? __('Correct it') : __('Change') }}</a>@endif
     @if(! $in && $d->gate_pass_no && $d->status === 'approved')<a class="btn small" href="{{ route('issues.gatepass', $d) }}" target="_blank">{{ __('Print gate pass') }}</a>@endif

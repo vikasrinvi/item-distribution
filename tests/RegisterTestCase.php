@@ -28,6 +28,8 @@ abstract class RegisterTestCase extends TestCase
         parent::setUp();
         Carbon::setTestNow('2026-12-28 10:00:00');
         $this->seed();
+        // The step with a second person is off in a new system; most tests look at both halves of it.
+        \App\Models\Setting::put('approval', '1');
         $make = fn ($r) => $this->person($r);
         [$this->manager, $this->worker, $this->viewer] = [$make('manager'), $make('operator'), $make('viewer')];
         $this->admin = tap(User::where('username', 'admin')->first())->update(['must_change_password' => false]);

@@ -81,6 +81,9 @@ class ReportBuilder
             'vehicle' => [__('Vehicle and driver trips'), ['rows' => ['vehicle', 'driver'], 'measures' => ['entries', 'sent'], 'chart' => 'none']],
             'daily' => [__('Daily register'), ['rows' => ['day', 'vr', 'item'], 'measures' => ['received', 'sent'], 'chart' => 'none']],
         ];
+        if (! \App\Models\Setting::approval()) {
+            unset($p['reviewer']);
+        }
         foreach ($p as &$x) {
             $x[1]['measures'] = array_values(array_intersect($x[1]['measures'], array_keys($this->measures())));
         }

@@ -33,11 +33,12 @@ class IssueController extends Controller
             ->when($f['item'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('item_id', $v)))
             ->orderByDesc('issued_on')->orderByDesc('id');
         if ($format = $f['format'] ?? null) {
-            $t = Templates::table('issues')->column('vr', __('VR no.'))->column('no', __('Gate pass number'))->column('status', __('Status'))->column('by', __('Issued by'))->column('review', __('Reviewed by'));
+            $t = Templates::table('issues')->column('vr', __('VR no.'))->column('no', __('Gate pass number'))->column('status', __('Status'))->column('by', __('Issued by'));
+            Setting::approval() && $t->column('review', __('Reviewed by'));
             foreach ($q->get() as $i) {
                 foreach ($i->lines as $l) {
                     $t->row(['date' => $i->issued_on, 'destination' => $i->destination->name, 'item' => $l->item->name, 'quantity' => $l->quantity, 'requested_by' => $i->requester?->name,
-                        'received_by' => $i->receiver?->name, 'remark' => $i->remark, 'no' => $i->gate_pass_no, 'status' => __('status.'.$i->status), 'by' => $i->issuedBy(), 'vr' => $l->vr_no, 'review' => $i->reviewedBy()]);
+                        'received_by' => $i->receiver?->name, 'remark' => $i->remark, 'no' => $i->gate_pass_no, 'status' => \App\Support\Fmt::status($i->status), 'by' => $i->issuedBy(), 'vr' => $l->vr_no, 'review' => $i->reviewedBy()]);
                 }
             }
 
@@ -85,6 +86,13 @@ class IssueController extends Controller
         $user = $request->user();
         $do = $request->input('do', 'submit');
         $data += $issue ? [] : ['created_by' => $user->id];
+        if (! Setting::approval() && $do !== 'draft') {
+            // No second person looks at it: the goods leave the stock at once.
+            $issue = DB::transaction(fn () => $stock->approveIssue($stock->saveIssue($issue, $data, $lines, true), null), 10);
+            $done = __('Saved. Stock is updated. Gate pass number :no.', ['no' => $issue->gate_pass_no]);
+
+            return $user->isWorker() || ! $user->can('issues.view') ? redirect()->route('mine')->with('done', $done) : redirect()->route('issues.show', $issue)->with('done', $done);
+        }
         if ($do === 'approve') {
             abort_unless($user->can('issues.approve'), 403);
             $issue = DB::transaction(fn () => $stock->approveIssue($stock->saveIssue($issue, $data, $lines, true), $user->id));
@@ -139,13 +147,14 @@ class IssueController extends Controller
     public function approve(Request $request, Issue $issue, StockService $stock)
     {
         $this->wholly($request, $issue);
-        $issue = $stock->approveIssue($issue, $request->user()->id);
+        $issue = $stock->approveIssue($issue, Setting::approval() ? $request->user()->id : null);
 
-        return redirect()->route('issues.show', $issue)->with('done', __('Approved. Gate pass number :no.', ['no' => $issue->gate_pass_no]));
+        return redirect()->route('issues.show', $issue)->with('done', ! Setting::approval() ? __('Saved. Stock is updated. Gate pass number :no.', ['no' => $issue->gate_pass_no]) : __('Approved. Gate pass number :no.', ['no' => $issue->gate_pass_no]));
     }
 
     public function reject(Request $request, Issue $issue, StockService $stock)
     {
+        abort_unless(Setting::approval(), 404);
         $data = $request->validate(['reason' => 'required|string|max:250']);
         $this->wholly($request, $issue);
         $stock->rejectIssue($issue, $data['reason'], $request->user()->id);

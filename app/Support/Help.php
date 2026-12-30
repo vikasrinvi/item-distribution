@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Setting;
 use App\Models\User;
 
 /**
@@ -33,10 +34,12 @@ class Help
     {
         $lang ??= app()->getLocale() === 'hi' ? 'hi' : 'en';
         $text = require resource_path("help/$lang.php");
+        $approval = Setting::approval();
+        $text = $approval ? array_replace_recursive($text, $text['with_approval']) : $text;
         $out = [];
         foreach (self::TOPICS as $key => [$need, $route]) {
             $may = fn (User $who) => $need === null || collect((array) $need)->contains(fn ($p) => $who->allows($p));
-            if ($u && ! $may($u)) {
+            if (($u && ! $may($u)) || ($key === 'review' && ! $approval)) {
                 continue;
             }
             $me = auth()->user();
@@ -50,7 +53,7 @@ class Help
     {
         foreach (self::SCREENS as $route => $topic) {
             if (request()->routeIs($route)) {
-                return $topic;
+                return $topic === 'review' && ! Setting::approval() ? 'sent' : $topic;
             }
         }
 

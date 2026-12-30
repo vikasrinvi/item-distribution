@@ -21,6 +21,19 @@ class Setting extends Model
         return self::query()->whereKey($key)->value('value') ?? $default;
     }
 
+    private static ?bool $approval = null;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => self::$approval = null);
+    }
+
+    /** Must a second person approve goods sent and stock counts? Off until it is switched on in Settings. */
+    public static function approval(): bool
+    {
+        return self::$approval ??= self::get('approval') === '1';
+    }
+
     public static function put(string $key, ?string $value): void
     {
         self::updateOrCreate(['key' => $key], ['value' => $value]);

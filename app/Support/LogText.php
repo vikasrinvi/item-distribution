@@ -67,7 +67,7 @@ class LogText
         return match (true) {
             str_starts_with($k, 'is_') || is_bool($v) => $v ? __('Yes') : __('No'),
             str_ends_with($k, '_on') || $k === 'bill_date' => Fmt::date($v),
-            $k === 'status' => __("status.$v"),
+            $k === 'status' => Fmt::status($v),
             $k === 'dispatch_status' => __("dispatch.$v"),
             $k === 'unit' => __("unit.$v"),
             $k === 'type' && in_array($v, \App\Models\Receipt::TYPES, true) => __("receipt.$v"),
