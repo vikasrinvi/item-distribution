@@ -54,9 +54,11 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 - **Dashboard** shows findings in plain sentences, a forecast with its tested error, main goods, places, stock that runs out, and unusual entries. It is all worked out on this computer; the methods are named at the foot of the page.
 - **Ask your data** understands names from the lists and words for time, place and order, in English and Hindi. It is not an internet AI.
 - **Ask AI** is a chat about the register, in Hindi, English or Hindi in English letters. It only reads, and only what the user may see.
-  - Without any setup the built-in assistant answers. It knows the usual questions about stock, donations, places, forecasts, entries and how to use the system.
-  - For free wording, switch on a free AI model on the same computer: install Ollama from ollama.com/download, run `ai-setup.bat` once with internet, then look at **Settings > Assistant (AI)**. It needs about 8 GB of memory and works offline afterwards. Without a graphics card an answer can take a minute or more.
-  - The model gets every figure from fixed, read-only look-ups. The table is shown under the answer, and numbers that are in no look-up are marked.
+  - **Set it up once, with internet:** install Python 3.10 or newer from python.org (tick "Add python.exe to PATH") and double-click `ai-setup.bat`. It puts Python's libraries in `ai/venv`; nothing else on the computer changes. On Linux: `python3 -m venv ai/venv && ai/venv/bin/pip install -r ai/requirements.txt`. Then **Settings > Assistant (AI)** says that it is ready. Copy no `ai/venv` from another computer.
+  - The assistant is written in Python (`ai/`). Laravel starts it for each question and hands it only the entries this user may see. It finds names, dates and the kind of question, also with typing mistakes, works the answer out with SQL and says it in the language of the question. It knows about 30 kinds of questions: totals, rankings, comparisons, shares, averages, trends, stock on any day, prices, who got nothing, single entries, unusual entries, what to order, how to use the system.
+  - Every figure is counted, none is guessed. If it did not understand a word, the answer says so.
+  - Optional: a free language model on the same computer (Ollama, about 8 GB of memory). It is asked only when a question is in unusual words. It writes a query, never a figure; the query can only read. Without a graphics card this can take a minute or more. `ai-setup.bat` offers to load it.
+  - Without Python a simpler built-in assistant answers.
   - An online service with the OpenAI interface also works (address and model in Settings, `AI_KEY` in `.env`). Questions and figures then leave the building.
 - Every list can be searched and filtered. Lists of entries search on the server; reports, stock and name lists search, filter by column and sort in the browser.
 - **Report builder** compares several chosen items in their own colours. Rupees and pieces get a chart each. X and Y axis can be switched.
@@ -110,4 +112,5 @@ Without Git:
 - Texts are in `lang/hi.json`; the English text is the key.
 - The `vendor` folder here has no test tools. With internet, `composer install` adds them; then run `vendor/bin/phpunit`.
   Set `OLD_WORKBOOK` to the path of the old Excel file to include the full import test.
+- The assistant: `ai/main.py` (one question in, one answer out), `ai/sevarth/words.py` (words and their other spellings), `think.py` (question to plan), `answer.py` (plan to SQL and sentence), `examples.txt` (examples it learns from). Data and rights come from `app/Services/Chat/Dataset.php`. Tests: `ai/venv/Scripts/python -m unittest discover -s ai/tests`. Did it get a question wrong? Add it to `ai/tests/questions.txt` with the right answer, then teach it the word.
 - Font: Mukta by Ek Type, SIL Open Font License (`resources/fonts/OFL.txt`).

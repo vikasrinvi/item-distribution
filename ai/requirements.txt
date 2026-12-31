@@ -1,0 +1,4 @@
+# Everything runs on this computer. Installed once by ai-setup.bat.
+numpy>=1.26
+scikit-learn>=1.4
+rapidfuzz>=3.6

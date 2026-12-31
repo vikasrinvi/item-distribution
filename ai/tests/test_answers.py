@@ -1,0 +1,166 @@
+"""python -m unittest discover -s ai/tests   (from the main folder, with the Python of ai/venv)"""
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.dirname(HERE), HERE]
+from register import TODAY, tables  # noqa: E402
+from sevarth.answer import Answer  # noqa: E402
+from sevarth.data import Data  # noqa: E402
+from sevarth.think import Mind  # noqa: E402
+
+T = tables()
+
+
+def flat(v):
+    if isinstance(v, (int, float)):
+        return [v], []
+    if isinstance(v, str):
+        return [], [v]
+    return [r[1] or 0 for r in v or [] if isinstance(r, (list, tuple))], [r[0] if isinstance(r, (list, tuple)) else r for r in v or []]
+
+
+def right(want, got, kind):
+    """Does the figure of the answer agree with the rows of the SELECT?"""
+    ns, ks = flat(got)
+    eq = lambda a, b: abs((a or 0) - (b or 0)) <= max(.006 * abs(b or 0), .06)
+    want = [[x if isinstance(x, str) or not i and len(r) > 1 else x or 0 for i, x in enumerate(r)] for r in want] or [[0]]
+    one = want[0]
+    if len(want) == 1 and len(one) == 1:
+        if isinstance(one[0], str):
+            return one[0] in ks[:1]
+        return not one[0] and not ns and not ks or len(ns) == 1 and eq(ns[0], one[0]) or len(ns) > 1 and kind in ("total", "list", "stock") and eq(sum(ns), one[0])
+    if len(want) == 1:
+        return ks[:1] == one[:1] and eq(ns[0], one[1]) if isinstance(one[0], str) else sorted(ns) == sorted(one)
+    if len(one) == 1:
+        return sorted(k for k in ks if k) == sorted(r[0] for r in want if r[0])
+    return {k: n for k, n in zip(ks, ns) if k} == {r[0]: r[1] for r in want if r[0]}
+
+
+class Questions(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = Data(T, TODAY)
+        cls.mind = Mind(cls.data)
+
+    def ask(self, q, state=None):
+        p = self.mind.read(q, state)
+        return p, Answer(self.data, self.mind, "hi" if re.search("[\u0900-\u097f]", q) else "en").run(p)
+
+    def test_every_question_of_the_list(self):
+        db = sqlite3.connect(":memory:")
+        for n, t in T.items():
+            db.execute(f"CREATE TABLE {n} ({', '.join(t['columns'])})")
+            db.executemany(f"INSERT INTO {n} VALUES ({', '.join('?' * len(t['columns']))})", t["rows"])
+        for line in open(os.path.join(HERE, "questions.txt"), encoding="utf-8"):
+            if line.startswith("#") or " | " not in line:
+                continue
+            q, want = line.strip().split(" | ", 1)
+            with self.subTest(q):
+                p, a = self.ask(q)
+                if want.startswith("="):
+                    self.assertIn(p.kind, want[1:].split(","), a["text"])
+                else:
+                    want = db.execute(want).fetchall()
+                    self.assertTrue(right(want, a.get("value"), p.kind), f"{want[:5]} is not {str(a.get('value'))[:200]}\n{p}")
+
+    def test_short_questions_go_on_from_the_one_before(self):
+        p, _ = self.ask("how many saris went to babina last year")
+        p, _ = self.ask("and coat?", p.state())
+        self.assertEqual({"place": ["Babina"], "item": ["Coat"]}, p.where)
+        p, _ = self.ask("in 2024-25?", p.state())
+        self.assertEqual(("2024-25", ["Coat"]), (p.times[0]["label"], p.where["item"]))
+        p, _ = self.ask("by month", p.state())
+        self.assertEqual(("trend", "month"), (p.kind, p.group))
+        p, _ = self.ask("kambal kitna bacha hai", p.state())
+        self.assertEqual(("stock", [], None), (p.kind, p.times, p.where.get("place")), "a full question starts afresh")
+
+    def test_what_was_not_understood_is_said(self):
+        _, a = self.ask("how many saris did we give on diwali")
+        self.assertTrue(a["text"].startswith('I did not understand: "diwali"'))
+        _, a = self.ask("notebok sent to lalitpr")
+        self.assertIn('"lalitpr" as Lalitpur', a["text"])
+
+    def test_without_rights_there_is_no_answer(self):
+        few = {k: v for k, v in T.items() if k not in ("stock", "moves", "prices", "outlook", "forecast", "findings")}
+        few["info"] = {"columns": ["key", "value"], "rows": [["values", ""], ["reports", ""], ["own", "1"]]}
+        d = Data(few, TODAY)
+        m = Mind(d)
+        for q in ("how much stock of sari", "value of saris given", "price of sari", "what must we order now"):
+            self.assertTrue(Answer(d, m).run(m.read(q)).get("denied"), q)
+        self.assertIn("only your own entries", Answer(d, m).run(m.read("how many saris were given"))["text"])
+
+    def test_the_data_can_only_be_read(self):
+        for sql in ("DELETE FROM sent", "DROP TABLE sent", "ATTACH '/tmp/x.db' AS x", "PRAGMA table_info(sent)", "CREATE TABLE x (a)"):
+            with self.assertRaises(sqlite3.DatabaseError, msg=sql):
+                self.data.rows(sql)
+        with self.assertRaises(sqlite3.OperationalError):
+            self.data.rows("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT SUM(i) FROM n", seconds=.2)
+
+
+class Program(unittest.TestCase):
+    """main.py as Laravel starts it."""
+
+    def run_it(self, q, **more):
+        ask = {"question": q, "lang": "en", "today": TODAY, "tables": T, **more}
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "..", "main.py")], input=json.dumps(ask).encode(), capture_output=True, timeout=60)
+        lines = [json.loads(x) for x in r.stdout.decode().splitlines()]
+        return [x["step"] for x in lines if "step" in x], lines[-1]
+
+    def model(self, replies):
+        """A stand-in for Ollama that gives these replies one after the other."""
+        seen = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                b = json.dumps({"message": {"role": "assistant", "content": replies.pop(0)}}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def log_message(self, *a):
+                pass
+
+        s = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        self.addCleanup(s.server_close)
+        self.addCleanup(s.shutdown)
+        return {"mode": "local", "url": f"http://127.0.0.1:{s.server_port}", "name": "test", "seconds": 30}, seen
+
+    def test_answer_and_state(self):
+        steps, end = self.run_it("साड़ी का स्टॉक कितना है", lang="hi")
+        self.assertEqual(["read", "count"], steps)
+        self.assertEqual(("python", "stock"), (end["answer"]["by"], end["answer"]["state"]["kind"]))
+
+    def test_the_model_writes_sql_and_gets_a_second_try(self):
+        m, seen = self.model(['{"sql": "SELECT colour FROM sent"}', '{"sql": "SELECT COUNT(DISTINCT remark) AS remarks FROM sent"}', "There are 0 remarks."])
+        steps, end = self.run_it("how many saris have a zigzag pattern", model=m)
+        self.assertEqual(["read", "count", "query", "again", "write"], steps)
+        self.assertEqual(("model", "There are 0 remarks.", [[0]]), (end["answer"]["by"], end["answer"]["text"], end["answer"]["value"]))
+        self.assertIn("no such column", seen[1]["messages"][-1]["content"])
+
+    def test_the_model_cannot_write_and_is_not_asked_without_need(self):
+        m, seen = self.model(['{"sql": "DELETE FROM sent"}'] * 4)
+        _, end = self.run_it("how many saris have a zigzag pattern", model=m)
+        self.assertEqual("python", end["answer"]["by"])
+        seen.clear()
+        self.run_it("how many saris were given", model=m)
+        self.assertEqual([], seen)
+
+    def test_a_model_that_is_gone_does_not_stop_the_answer(self):
+        _, end = self.run_it("how many saris have a zigzag pattern", model={"mode": "local", "url": "http://127.0.0.1:9", "name": "x"})
+        self.assertEqual("python", end["answer"]["by"])
+        self.assertIn("model_error", end["answer"])
+
+
+if __name__ == "__main__":
+    unittest.main()

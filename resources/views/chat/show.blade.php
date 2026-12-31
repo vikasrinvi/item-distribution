@@ -10,7 +10,7 @@
     <div class="tries">@foreach($examples as $e)<button type="button" data-try>{{ $e }}</button>@endforeach</div></div>@endif
   </div>
   <form class="compose" data-compose><label for="say" class="sr">{{ __('Your question') }}</label><textarea id="say" name="text" rows="1" maxlength="500" placeholder="{{ __('Type your question') }}" required>{{ $ask }}</textarea><button class="btn main" data-send>{{ __('Ask') }}</button></form>
-  <p class="hint under">{{ $smart ? __('The AI model is on. It can only read, never change anything.') : __('The built-in assistant answers. It can only read, never change anything.') }}@unless($smart)@can('settings.manage') <a href="{{ route('settings.edit') }}#ai">{{ __('Switch on the free AI model') }}</a>@endcan @endunless</p>
+  <p class="hint under">{{ $smart ? __('The AI model is on. It can only read, never change anything.') : ($python ? __('The assistant can only read, never change anything.') : __('The built-in assistant answers. It can only read, never change anything.')) }}@unless($smart && $python)@can('settings.manage') <a href="{{ route('settings.edit') }}#ai">{{ $python ? __('Switch on the free AI model') : __('Set up the Python assistant') }}</a>@endcan @endunless</p>
 </section></div>
 <script src="{{ asset('chat.js') }}?v={{ config('app.version') }}" defer></script>
 </x-layout>

@@ -21,7 +21,7 @@ class Rules
 
     private const VERBS = ['give|gave|giving|get|got|donate|distribute|distribution' => 'given', 'send|sending|dispatch' => 'sent', 'receive|receiving|came|come|arrived' => 'received', 'buy|buying|purchase' => 'bought', 'supplied' => 'supplier', 'towns|cities|villages|locations?|town|city|village' => 'places'];
 
-    private const ROMAN = '/\b(kitna|kitni|kitne|bheja|bheji|bheje|diya|diye|aaya|aayi|pichle|pichhle|kaise|kahan|kaha|kisko|kisne|kaun|batao|dikhao|bacha|bachi|bache|hai|hain|mahine|saal)\b/';
+    private const ROMAN = '/\b(sabse|zyada|jyada|jada|aur|kis|kya|ko|ki|ka|ke|mein|gaya|gayi|gaye|mila|mili|mile|chahiye|kab|kuch|liye|wala|wale|konsa|konsi|kaunsa|kaunsi|kitna|kitni|kitne|bheja|bheji|bheje|diya|diye|aaya|aayi|pichle|pichhle|kaise|kahan|kaha|kisko|kisne|kaun|batao|dikhao|bacha|bachi|bache|hai|hain|mahine|saal)\b/';
 
     public function __construct(private User $user, private Tools $tools)
     {

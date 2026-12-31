@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Setting;
 use App\Services\Chat\Model;
+use App\Services\Chat\Python;
 use App\Services\Vouchers;
 use Illuminate\Http\Request;
 
@@ -16,7 +17,7 @@ class SettingController extends Controller
 
     public function edit()
     {
-        return view('users.settings', ['approval' => Setting::approval(), 's' => collect(self::KEYS)->mapWithKeys(fn ($k) => [$k => Setting::get($k)]), 'vr' => array_combine(self::VR, array_map(fn ($k) => Vouchers::letters($k), ['in', 'out', 'count'])), 'next' => Setting::get('next_gate_pass', '1'), 'logo' => (bool) Setting::get('logo'), 'ai' => $ai = new Model, 'state' => $ai->status()]);
+        return view('users.settings', ['approval' => Setting::approval(), 's' => collect(self::KEYS)->mapWithKeys(fn ($k) => [$k => Setting::get($k)]), 'vr' => array_combine(self::VR, array_map(fn ($k) => Vouchers::letters($k), ['in', 'out', 'count'])), 'next' => Setting::get('next_gate_pass', '1'), 'logo' => (bool) Setting::get('logo'), 'ai' => $ai = new Model, 'state' => $ai->status(), 'python' => Python::status()]);
     }
 
     public function update(Request $request)

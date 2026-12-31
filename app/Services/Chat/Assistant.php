@@ -8,10 +8,14 @@ use App\Models\Department;
 use App\Models\FinancialYear;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\Chart;
 use App\Support\Table;
 use Illuminate\Support\Facades\Log;
 
-/** Answers one question: with the language model when it is there, otherwise with the built-in rules. Both only read. */
+/**
+ * Answers one question. The Python assistant does it when it is installed, and asks the language model about what it is not
+ * sure of. Without Python the language model answers with the tools here, and without that the built-in rules. All only read.
+ */
 class Assistant
 {
     private const ROUNDS = 6;
@@ -37,6 +41,14 @@ class Assistant
         app()->setLocale(Rules::language($question) ?? $before);
         try {
             $note = null;
+            if (Python::ready()) {
+                try {
+                    return $this->byPython($chat, $question, $step);
+                } catch (\Throwable $e) {
+                    Log::warning('Python assistant: '.$e->getMessage());
+                    Python::forget();
+                }
+            }
             if ($this->model->ready()) {
                 try {
                     return $this->byModel($chat, $question, $step);
@@ -47,7 +59,7 @@ class Assistant
                 }
             }
             $step(__('Reading your question'));
-            $last = $chat->messages()->where('role', 'answer')->latest('id')->first()?->data['last'] ?? null;
+            $last = $chat->messages()->where('role', 'answer')->reorder('id', 'desc')->first()?->data['last'] ?? null;
             $r = (new Rules($this->user, $this->tools))->answer($question, $last);
             $u = $r['used'][0] ?? null;
 
@@ -57,12 +69,83 @@ class Assistant
         }
     }
 
+    private function byPython(Chat $chat, string $question, \Closure $step): array
+    {
+        $say = ['read' => __('Reading your question'), 'count' => __('Working out the figures'), 'query' => __('Thinking'), 'again' => __('Looking once more'), 'write' => __('Writing the answer')];
+        $step($say['read']);
+        $past = $chat->messages()->reorder('id', 'desc')->limit(4)->get()->reverse()->values();
+        $before = [];
+        foreach ($past as $i => $m) {
+            if ($m->role === 'user' && ($past[$i + 1]->role ?? '') === 'answer') {
+                $before[] = [mb_substr($m->text, 0, 300), mb_substr($past[$i + 1]->text, 0, 300)];
+            }
+        }
+        $a = Python::ask([
+            'question' => $question, 'lang' => app()->getLocale(), 'today' => now()->toDateString(), 'state' => $past->last()?->data['state'] ?? null, 'before' => $before,
+            'model' => $this->model->ready() ? ['mode' => $this->model->mode, 'url' => $this->model->url, 'name' => $this->model->name, 'key' => $this->model->mode === 'online' ? config('services.ai.key') : null, 'seconds' => self::SECONDS] : null,
+            'tables' => (new Dataset($this->user))->tables(),
+        ], fn (string $s) => $step($say[$s] ?? $say['count']));
+        if (! empty($a['model_error'])) {
+            Log::warning('AI model: '.$a['model_error']);
+            Model::forget();
+        }
+        $model = ($a['by'] ?? '') === 'model';
+
+        return ['text' => $a['text'], 'data' => array_filter([
+            'by' => $model ? 'model' : 'python', 'model' => $model ? $this->model->name : null, 'state' => $a['state'] ?? null, 'sql' => $a['sql'] ?? null,
+            'note' => empty($a['model_error']) ? null : __('The AI model did not answer, so the built-in assistant did.'),
+            'odd' => $model ? self::unproven($a['text'], $a['proof'] ?? [$question]) : [],
+        ]) + ['sources' => $this->shown($a, ! $model)]];
+    }
+
+    /** The table, chart and links of a Python answer, in the form the page shows and keeps. */
+    private function shown(array $a, bool $open): array
+    {
+        $t = $a['table'] ?? null;
+        $c = $a['chart'] ?? null;
+        $entry = fn (array $x) => route($x[0] === 'sent' ? 'issues.show' : 'receipts.show', (int) $x[1]);
+        $links = [];
+        foreach ($a['links'] ?? [] as $l) {
+            $links[] = match ($l['to']) {
+                'entry' => [__('Open this entry'), $entry([$l['side'], $l['id']])],
+                'stock' => $this->user->allows('stock.view') ? [__('Stock'), route('stock.index')] : null,
+                'dispatch' => $this->user->allows('dispatch.view') ? [__('Dispatch'), route('dispatch.index')] : null,
+                'dashboard' => $this->user->allows('reports.view') ? [__('Dashboard'), route('dashboard')] : null,
+                'url' => [__('Open this page'), $l['url']],
+                'help' => [__('Help'), route('help').'#'.$l['key']],
+                default => null,
+            };
+        }
+        if ($c) {
+            $chart = new Chart($c['kind'], $c['title'], $c['labels'], $c['series'], '', (bool) $c['money']);
+            $chart->time = (bool) $c['time'];
+        }
+        $cells = fn (array $r) => array_map(fn ($v, $i) => Table::show($v, $t['columns'][$i][1]), $r, array_keys($r));
+        $rows = $t ? array_map(fn ($r, $i) => ['cells' => $cells($r), 'total' => false, 'url' => isset($t['ids'][$i]) ? $entry($t['ids'][$i]) : null], array_slice($t['rows'], 0, 100), array_keys(array_slice($t['rows'], 0, 100))) : [];
+        if ($t && $t['total'] !== null) {
+            // Under the first column of figures
+            $sum = array_fill(0, count($t['columns']), '');
+            $sum[0] = __('Total');
+            foreach ($t['columns'] as $i => [, $type]) {
+                if ($type !== 'text') {
+                    $sum[$i] = Table::show($t['total'], $type);
+                    break;
+                }
+            }
+            $rows[] = ['cells' => $sum, 'total' => true, 'url' => null];
+        }
+        $out = ['open' => $open, 'title' => $t ? ($t['title'] ?: __('Result')) : null, 'chart' => $c ? view('partials.chart', ['chart' => $chart, 'bare' => true])->render() : null, 'links' => array_values(array_filter($links)),
+            'table' => $t ? ['heads' => array_map(fn ($c) => [$c[0], in_array($c[1], ['qty', 'money'], true)], $t['columns']), 'rows' => $rows, 'more' => $t['more'] + max(0, count($t['rows']) - 100), 'notes' => []] : null];
+
+        return $t || $c || $out['links'] ? [$out] : [];
+    }
+
     private function byModel(Chat $chat, string $question, \Closure $step): array
     {
         $step(__('Thinking'));
         $tools = $this->tools->described();
         $m = [['role' => 'system', 'content' => $this->orders()]];
-        foreach ($chat->messages()->latest('id')->limit(6)->get()->reverse() as $x) {
+        foreach ($chat->messages()->reorder('id', 'desc')->limit(6)->get()->reverse() as $x) {
             $m[] = ['role' => $x->role === 'user' ? 'user' : 'assistant', 'content' => mb_substr($x->text, 0, 700)];
         }
         $m[] = ['role' => 'user', 'content' => $question];

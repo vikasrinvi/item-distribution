@@ -32,6 +32,7 @@ return [
     ],
 
     // The key of an online AI service. It stays out of the database, so it is in no backup.
-    'ai' => ['key' => env('AI_KEY')],
+    // AI_PYTHON is only needed when Python is not in ai/venv, where ai-setup.bat puts it.
+    'ai' => ['key' => env('AI_KEY'), 'python' => env('AI_PYTHON')],
 
 ];

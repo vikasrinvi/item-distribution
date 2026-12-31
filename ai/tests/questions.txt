@@ -1,0 +1,396 @@
+# question | SELECT that gives the right answer, worked out apart from the assistant, or =kind of answer
+How many saris have we handed out altogether? | select sum(quantity) from sent where item='Sari'
+what quantity of coats went to sansadiya karyalay in 2024-25 | select sum(quantity) from sent where item='Coat' and place='Sansadiya Karyalay' and fy='2024-25'
+total ganga jal bottles distributed in january 2024 | select sum(quantity) from sent where item='Ganga Jal 200 ml' and month='2024-01'
+number of gate passes for lalitpur last year | select count(distinct id) from sent where place='Lalitpur' and fy='2025-26'
+how many t shirts were dispatched between 1 june 2025 and 31 august 2025 | select sum(quantity) from sent where item='T-shirt' and date between '2025-06-01' and '2025-08-31'
+how many masks went out in 2021 | select sum(quantity) from sent where item='Mask' and date like '2021%'
+which place received the maximum notebooks | select place,sum(quantity) s from sent where item='Note book' and place!='Not recorded' group by 1 order by 2 desc limit 1
+which item was donated the least in 2023-24 | select item,sum(quantity) s from sent where fy='2023-24' group by 1 order by 2 limit 1
+top 5 places by quantity this year | select place,sum(quantity) from sent where fy='2026-27' and place!='Not recorded' group by 1 order by 2 desc limit 5
+in which month of 2025-26 did we give the most value | select month,sum(value) from sent where fy='2025-26' group by 1 order by 2 desc limit 1
+value of saris given in 2023-24 | select sum(value) from sent where item='Sari' and fy='2023-24'
+rupees worth of woolen clothes given last winter | select sum(value) from sent where category='Woolen clothes' and date between '2025-11-01' and '2026-02-28'
+how much stock of shawl do we have | select in_stock from stock where item='Shawl'
+is there any coat left | select in_stock from stock where item='Coat'
+coat stock on 31 march 2026 | select sum(quantity) from moves where item='Coat' and date<='2026-03-31'
+how many ladies suits were there at the end of december 2024 | select sum(quantity) from moves where item='Ladies suit' and date<='2024-12-31'
+which item has the highest stock | select item,in_stock from stock order by 2 desc limit 1
+which items are finished | select item from stock where active=1 and (in_stock<=0 or minimum>0 and in_stock<minimum)
+how many coats did we buy in 2024-25 | select sum(quantity) from received where kind='purchase' and item='Coat' and fy='2024-25'
+goods purchased in december 2025 | select item,sum(quantity) from received where kind='purchase' and month='2025-12' group by 1
+how many shawls were returned | select sum(quantity) from received where kind='return' and item='Shawl'
+total returned goods | select sum(quantity) from received where kind='return'
+which places never got a sari | =missing
+which places did we help in 2022-23 | select distinct place from sent where fy='2022-23'
+how many different places got goods in 2025-26 | select count(distinct place) from sent where fy='2025-26' and place!='Not recorded'
+how many kinds of items were sent to mauranipur | select count(distinct item) from sent where place='Mauranipur'
+average number of coats per month in 2025-26 | =average
+what share of 2025-26 value went to manglam | select 100.0*sum(case when place='Manglam' then value else 0 end)/sum(value) from sent where fy='2025-26'
+percentage of masks sent to lalitpur | select 100.0*sum(case when place='Lalitpur' then quantity else 0 end)/sum(quantity) from sent where item='Mask'
+compare 2024-25 with 2025-26 for coats | select sum(case when fy='2024-25' then quantity end), sum(case when fy='2025-26' then quantity end) from sent where item='Coat'
+saris versus coats this year | select item,sum(quantity) from sent where fy='2026-27' and item in('Sari','Coat') group by 1
+when was the last time babina got notebooks | select max(date) from sent where place='Babina' and item='Note book'
+when did mauranipur first receive something | select min(date) from sent where place='Mauranipur'
+date of the last coat purchase | select max(date) from received where item='Coat' and kind='purchase'
+largest single gate pass ever | select sum(quantity) s from sent group by id order by 1 desc limit 1
+price of ladies suit today | select price from prices where item='Ladies suit' and to_date is null
+what did a sari cost in january 2024 | select price from prices where item='Sari' and from_date<='2024-01-31' and (to_date is null or to_date>='2024-01-31')
+who asked for the most notebooks | select person,sum(quantity) from sent where item='Note book' and person is not null group by 1 order by 2 desc limit 1
+what did ramesh kumar take in 2023-24 | select item,sum(quantity) from sent where fy='2023-24' and (requested_by='Ramesh Kumar' or received_by='Ramesh Kumar') group by 1
+places that got more than 5000 pieces in 2026-27 | select place,sum(quantity) from sent where fy='2026-27' group by 1 having sum(quantity)>5000
+quantity by category in 2024-25 | select category,sum(quantity) from sent where fy='2024-25' group by 1
+month wise saris in 2025-26 | select month,sum(quantity) from sent where item='Sari' and fy='2025-26' group by 1
+year wise value of donations | select fy,sum(value) from sent group by 1 having sum(value) is not null
+कुल कितनी साड़ियां दी गईं | select sum(quantity) from sent where item='Sari'
+बबीना में कितने मास्क भेजे | select sum(quantity) from sent where item='Mask' and place='Babina'
+2024-25 में सबसे ज्यादा कौन सा सामान गया | select item,sum(quantity) from sent where fy='2024-25' group by 1 order by 2 desc limit 1
+दिसंबर 2025 में कितने कोट बांटे | select sum(quantity) from sent where item='Coat' and month='2025-12'
+शॉल का स्टॉक कितना बचा है | select in_stock from stock where item='Shawl'
+इस साल कितने रुपये का दान हुआ | select sum(value) from sent where fy='2026-27'
+साड़ी की कीमत क्या है | select price from prices where item='Sari' and to_date is null
+ललितपुर को आखिरी बार कब भेजा | select max(date) from sent where place='Lalitpur'
+किस महीने में सबसे ज्यादा कंबल गए | select month,sum(quantity) from sent where category='Kambal' group by 1 order by 2 desc limit 1
+कौन से सामान खत्म हो गए हैं | select item from stock where active=1 and (in_stock<=0 or minimum>0 and in_stock<minimum)
+2025-26 में कितनी जगह सामान भेजा | select count(distinct place) from sent where fy='2025-26' and place!='Not recorded'
+kul kitni sariyan baanti gayi | select sum(quantity) from sent where item='Sari'
+lalitpur me kitni copy gayi | select sum(quantity) from sent where item='Note book' and place='Lalitpur'
+2025-26 me kitne coat diye | select sum(quantity) from sent where item='Coat' and fy='2025-26'
+pichle saal sabse jyada saman kahan gaya | select place,sum(quantity) from sent where fy='2025-26' and place!='Not recorded' group by 1 order by 2 desc limit 1
+kitne kambal bache hain | select sum(in_stock) from stock where category='Kambal'
+aakhri baar babina ko kya bheja | =entries,when
+mask kitne aaye the | select sum(quantity) from received where item='Mask' and kind='purchase'
+november 2023 me kitne ka saman gaya | select sum(value) from sent where month='2023-11'
+manglam ko ab tak kitna saman gaya | select sum(quantity) from sent where place='Manglam'
+sari aur coat dono kitne diye | select sum(quantity) from sent where item in('Sari','Coat')
+kis jagah ko sabse kam saman mila 2025-26 me | select place,sum(quantity) from sent where fy='2025-26' and place!='Not recorded' group by 1 order by 2 limit 1
+garam kapde kitne diye 2024-25 me | select sum(quantity) from sent where category='Woolen clothes' and fy='2024-25'
+bachon ke kapde kitne gaye is saal | select sum(quantity) from sent where item='Children clothes' and fy='2026-27'
+mauranipur ko kitni baar saman bheja | select count(distinct id) from sent where place='Mauranipur'
+gate pass 475 ki details | =entry
+kaun sa saman kabhi nahi gaya | =missing
+is saal kis department ne sabse jyada diya | select department,sum(quantity) from sent where fy='2026-27' group by 1 order by 2 desc limit 1
+do we have enough ladies suits for the year | =outlook
+will we run out of saris | =outlook
+what must we order now | =outlook
+why did donations go up this year | =why
+why is 2024-25 so low | =why
+how do i add a new item | =guide
+how to cancel a gate pass | =guide
+stock ki ginti kaise karte hai | =guide
+delete gate pass 475 | =write
+change the price of sari to 500 | =write
+who won the cricket match | =unknown
+what is 2+2 | =unknown
+write a poem about flowers | =unknown
+hello | =hello
+thank you so much | =thanks
+which goods are most often sent together | =together
+are there any unusual entries | =unusual
+what is still to be delivered | =delivery
+entries without finishing | =drafts
+give me an overview of 2023-24 | =summary
+tell me everything about ganga jal | =profile
+how many units of sanitary napkins were given in 2025 | select sum(quantity) from sent where item='Sanitary napkin' and date like '2025%'
+tiles given to babina | select sum(quantity) from sent where place='Babina' and item='Tiles'
+number of oximeters given in may 2021 | select sum(quantity) from sent where item='Oximeter' and month='2021-05'
+total quantity given in q1 2025-26 | select sum(quantity) from sent where date between '2025-04-01' and '2025-06-30'
+how many pieces were given in the last 30 days | =total
+which place got the most coats after 1 april 2025 | select place,sum(quantity) from sent where item='Coat' and date>='2025-04-01' and place!='Not recorded' group by 1 order by 2 desc limit 1
+least stock item | select item,in_stock from stock where in_stock>0 order by 2 limit 1
+how many items do we keep | select count(*) from names where kind='item' and active=1
+Tell me the total number of ladies suits distributed so far | select sum(quantity) from sent where item='Ladies suit'
+how many blankets reached babina | select sum(quantity) from sent where place='Babina' and category='Kambal'
+how much ganga jal did we send out in 2025-26? | select sum(quantity) from sent where item='Ganga Jal 200 ml' and fy='2025-26'
+did we send any coats to manglam | select sum(quantity) from sent where place='Manglam' and item='Coat'
+in 2023 how many saris were given | select sum(quantity) from sent where item='Sari' and date like '2023%'
+how many notebooks were distributed in september 2023 | select sum(quantity) from sent where item='Note book' and month='2023-09'
+give me the number of masks for each year | select fy,sum(quantity) from sent where item='Mask' group by 1
+show all items given to sansadiya karyalay in december 2024 | select item,sum(quantity) from sent where place='Sansadiya Karyalay' and month='2024-12' group by 1
+who are our top 3 receivers | =rank
+where did the t-shirts go | select place,sum(quantity) from sent where item='T-shirt' group by 1
+where did most of the masks go | select place,sum(quantity) from sent where item='Mask' and place!='Not recorded' group by 1 order by 2 desc limit 1
+which 5 items have we given the most of | select item,sum(quantity) from sent group by 1 order by 2 desc limit 5
+what is our best year | =rank
+what was the worst month in 2024-25 | select month,sum(quantity) from sent where fy='2024-25' group by 1 order by 2 limit 1
+how many pants are remaining | select in_stock from stock where item='Pant & shirt'
+do we still have blankets | select sum(in_stock) from stock where category='Kambal'
+balance of note book | select in_stock from stock where item='Note book'
+how many t-shirts were in stock on 1 january 2026 | select sum(quantity) from moves where item='T-shirt' and date<='2026-01-01'
+what is the stock worth | select sum(price*max(0,in_stock)) from stock
+items below minimum | select item from stock where active=1 and (in_stock<=0 or minimum>0 and in_stock<minimum)
+how many woolen items do we have in stock | select sum(in_stock) from stock where category='Woolen clothes'
+saris bought this year | select sum(quantity) from received where kind='purchase' and item='Sari' and fy='2026-27'
+when did we last buy ladies woolen | select max(date) from received where kind='purchase' and item='Ladies woolen'
+what came in during november 2025 | select item,sum(quantity) from received where kind='purchase' and month='2025-11' group by 1
+total purchases of coats and saris in 2024-25 | select sum(quantity) from received where kind='purchase' and item in('Coat','Sari') and fy='2024-25'
+which items came back | select item,sum(quantity) from received where kind='return' group by 1
+number of places helped so far | =count
+how many places took ganga jal | select count(distinct place) from sent where item='Ganga Jal 200 ml' and place!='Not recorded'
+which places got ganga jal in 2025-26 | select distinct place from sent where item='Ganga Jal 200 ml' and fy='2025-26'
+which items has babina never received | =missing
+places not served this year | =missing
+what percentage of saris went to sansadiya karyalay in 2025-26 | select 100.0*sum(case when place='Sansadiya Karyalay' then quantity else 0 end)/sum(quantity) from sent where item='Sari' and fy='2025-26'
+share of woolen clothes in the value of 2024-25 | select 100.0*sum(case when category='Woolen clothes' then value else 0 end)/sum(value) from sent where fy='2024-25'
+average pieces per gate pass in 2025-26 | select 1.0*sum(quantity)/count(distinct id) from sent where fy='2025-26'
+average donation value per year | =average
+difference in coats between 2024-25 and 2025-26 | select sum(case when fy='2024-25' then quantity end), sum(case when fy='2025-26' then quantity end) from sent where item='Coat'
+were more blankets given in 2023-24 than in 2025-26 | select sum(case when fy='2023-24' then quantity end), sum(case when fy='2025-26' then quantity end) from sent where category='Kambal'
+which of babina and mauranipur got more notebooks | select place,sum(quantity) from sent where item='Note book' and place in('Babina','Mauranipur') group by 1
+how did december 2025 compare to december 2024 | select sum(case when month='2024-12' then quantity end), sum(case when month='2025-12' then quantity end) from sent
+first time we gave coats | select min(date) from sent where item='Coat'
+latest donation to manglam | =entries,when
+when was the biggest donation | =biggest,rank,when
+what was the biggest single donation of saris | select sum(quantity) s from sent where item='Sari' group by id order by 1 desc limit 1
+latest 10 gate passes | =entries
+donations on 21-03-2023 | select sum(quantity) from sent where date='2023-03-21'
+what did we give on 15 august 2025 | =list
+is the price of coat 475 | select price from prices where item='Coat' and to_date is null
+list the rates | =price
+cheapest item | =price
+how much is one ladies woolen worth | select price from prices where item='Ladies woolen' and to_date is null
+how much did mohan lal take | select sum(quantity) from sent where requested_by='Mohan Lal' or received_by='Mohan Lal'
+list people who took notebooks | select person,sum(quantity) from sent where item='Note book' and person is not null group by 1
+total value for each place in 2025-26 | select place,sum(value) from sent where fy='2025-26' group by 1
+places x months for masks | =list,trend
+sari by place and year | =list,trend
+कितने गेट पास बने इस साल | select count(distinct id) from sent where fy='2026-27'
+सबसे ज्यादा साड़ियां किस साल दी गईं | select fy,sum(quantity) from sent where item='Sari' group by 1 order by 2 desc limit 1
+मऊरानीपुर को क्या क्या दिया | select item,sum(quantity) from sent where place='Mauranipur' group by 1
+नोटबुक कितनी बची हैं | select in_stock from stock where item='Note book'
+पिछले महीने कितना सामान आया | select sum(quantity) from received where kind='purchase' and month='2026-12'
+31 मार्च 2025 को साड़ी का स्टॉक कितना था | select sum(quantity) from moves where item='Sari' and date<='2025-03-31'
+क्या मंगाना है | =outlook
+इस साल दान क्यों बढ़ा | =why
+ऊनी कपड़ों का कुल मूल्य बताओ | select sum(value) from sent where category='Woolen clothes'
+औसतन हर महीने कितना दान होता है | =average
+कोट और शॉल में से कौन ज्यादा गया | select item,sum(quantity) from sent where item in('Coat','Shawl') group by 1
+जनवरी 2026 में किन जगहों पर सामान गया | select distinct place from sent where month='2026-01'
+पासवर्ड कैसे बदलें | =guide
+नया सामान कैसे जोड़ें | =guide
+babina me is saal kitne notebook diye | select sum(quantity) from sent where place='Babina' and item='Note book' and fy='2026-27'
+sabse zyada notebook kisne li | select person,sum(quantity) from sent where item='Note book' and person is not null group by 1 order by 2 desc limit 1
+kis saal me sabse zyada daan hua | select fy,sum(quantity) from sent group by 1 order by 2 desc limit 1
+2024-25 me total kitne rupaye ka daan hua | select sum(value) from sent where fy='2024-25'
+abhi store me kitni sari hai | select in_stock from stock where item='Sari'
+31 march 2026 ko mask kitne the | select sum(quantity) from moves where item='Mask' and date<='2026-03-31'
+pichhle mahine kya kya aaya | select item,sum(quantity) from received where kind='purchase' and month='2026-12' group by 1
+december me kitne coat baante | select sum(quantity) from sent where item='Coat' and month='2026-12'
+coat kahan kahan gaye | select place,sum(quantity) from sent where item='Coat' group by 1
+pichle do saal me kitni sari di | =total
+shawl kab tak chalegi | =outlook
+aur kitna kambal mangana padega | =outlook
+lalitpur aur babina me kisko jyada mila | select place,sum(quantity) from sent where place in('Lalitpur','Babina') group by 1
+kaunsi jagah ko 2025-26 me sabse zyada paise ka saman gaya | select place,sum(value) from sent where fy='2025-26' group by 1 order by 2 desc limit 1
+vr number kya hota hai | =guide
+backup kaise le | =guide
+photo kaise lagaye | =guide
+mujhe ek gana sunao | =unknown
+who is the prime minister | =unknown
+how is the weather | =unknown
+namaste | =hello
+aap kya kar sakte ho | =bot
+report of december 2025 | =summary
+ladies suit ke bare me batao | =profile
+babina report | =profile,summary
+anything strange in this year's entries | =unusual
+gate passes not delivered yet | =delivery
+VR of the last sari entry | =entries,when
+tiles in sq ft given in 2026-27 | select sum(quantity) from sent where item='Tiles' and fy='2026-27'
+how many bags with mrp 425 were given | select sum(quantity) from sent where item='Bag, MRP 425'
+how many trust bags are left | select in_stock from stock where item='Bag, MRP 200 (Trust)'
+could you tell me how many coats have been given to babina till date | select sum(quantity) from sent where place='Babina' and item='Coat'
+i want to know the total donation of ladies suit in fy 2024-25 | select sum(quantity) from sent where item='Ladies suit' and fy='2024-25'
+how many people donated | =count,unknown,total
+give the breakup of woolen clothes by item for 2025-26 | select item,sum(quantity) from sent where category='Woolen clothes' and fy='2025-26' group by 1
+what all has mauranipur got from us | select item,sum(quantity) from sent where place='Mauranipur' group by 1
+how many notebook did lalitpur and mauranipur get in 2026-27 | select place,sum(quantity) from sent where item='Note book' and place in('Lalitpur','Mauranipur') and fy='2026-27' group by 1
+number of blankets given during winter 2023 | =total
+total goods sent in last 7 days | =total,list
+how many saris in december 2024 and january 2025 | =compare,total,list
+which department has highest donation value | select department,sum(value) from sent group by 1 order by 2 desc limit 1
+which year were the most coats given | select fy,sum(quantity) from sent where item='Coat' group by 1 order by 2 desc limit 1
+in which year did we distribute maximum notebooks | select fy,sum(quantity) from sent where item='Note book' group by 1 order by 2 desc limit 1
+lowest month for notebooks in 2023-24 | select month,sum(quantity) from sent where item='Note book' and fy='2023-24' group by 1 order by 2 limit 1
+second highest place in 2025-26 | =rank
+what is the remaining stock of children woolen | select in_stock from stock where item='Children woolen'
+which items are left in the godown | =stock
+stock report | =stock
+stock value of woolen clothes | select sum(price*max(0,in_stock)) from stock where category='Woolen clothes'
+stock of mask as on 30-06-2024 | select sum(quantity) from moves where item='Mask' and date<='2024-06-30'
+how many ladies woolen did we purchase in the last financial year | select sum(quantity) from received where kind='purchase' and item='Ladies woolen' and fy='2025-26'
+from whom did we buy blankets | =list,count
+which months did we receive coats | =list,trend
+what have we not given to lalitpur | =missing
+which places have never received blankets | =missing
+any place left out this year | =missing
+what fraction of notebooks went to babina | select 100.0*sum(case when place='Babina' then quantity else 0 end)/sum(quantity) from sent where item='Note book'
+how much more did we give in 2025-26 than 2024-25 | select sum(case when fy='2024-25' then quantity end), sum(case when fy='2025-26' then quantity end) from sent
+increase in donation value from 2024-25 to 2025-26 | select sum(case when fy='2024-25' then value end), sum(case when fy='2025-26' then value end) from sent
+lalitpur vs mauranipur | select place,sum(quantity) from sent where place in('Lalitpur','Mauranipur') group by 1
+who gave out the most entries | =rank
+how many entries did we make in november 2026 | select count(distinct id) from sent where month='2026-11'
+how long since we last sent goods to lalitpur | select max(date) from sent where place='Lalitpur'
+on which dates did babina get saris | =list,trend,when,entries
+rate of t-shirt | select price from prices where item='T-shirt' and to_date is null
+most expensive item | =price
+total cost of coats given in december 2024 | select sum(value) from sent where item='Coat' and month='2024-12'
+details of BL264-418 | =entry
+how many saris should i buy for next year | =outlook
+expected donations for next month | =outlook
+how fast is the coat stock going down | =outlook,trend,stock
+what is the trend of sari donations | =trend
+did we give fewer masks this year | =change,compare,total
+what changed in december 2026 | =change,why,entries,summary
+biggest changes between 2024-25 and 2025-26 by item | =change,compare
+which goods go with saris | =together
+who entered the most entries | =rank
+entries made by admin yesterday | =entries,total
+drafts | =drafts
+data quality issues | =unusual
+how do i take a printout | =guide
+how to import the excel sheet | =guide
+where can i see the stock report | =guide,stock
+how to add a new user | =guide
+please add 50 saris to babina | =write
+can you delete the last entry | =write
+कोट किन जगहों को दिए गए | select distinct place from sent where item='Coat'
+बबीना को कुल कितने रुपये का सामान मिला | select sum(value) from sent where place='Babina'
+सबसे महंगा सामान कौन सा है | =price
+नवंबर और दिसंबर 2025 में कितने कोट गए | =total,compare,list
+पिछले साल के मुकाबले इस साल साड़ी कितनी गई | =compare,change
+किस तारीख को सबसे ज्यादा सामान गया | select date,sum(quantity) from sent group by 1 order by 2 desc limit 1
+कौन सी जगह को सबसे ज्यादा नोटबुक मिली | select place,sum(quantity) from sent where item='Note book' and place!='Not recorded' group by 1 order by 2 desc limit 1
+अगले साल कितनी साड़ी चाहिए | =outlook
+कौन कौन से विभाग हैं | =count,list
+कल क्या गया | =list,entries
+टी-शर्ट कितनी आई थीं | select sum(quantity) from received where kind='purchase' and item='T-shirt'
+क्या बबीना को कंबल मिला | select sum(quantity) from sent where place='Babina' and category='Kambal'
+गेट पास कैसे छापें | =guide
+stock me kya kya hai | =stock
+kaun kaun si jagah saman gaya 2025-26 me | select distinct place from sent where fy='2025-26'
+manglam me sabse zyada kya gaya | select item,sum(quantity) from sent where place='Manglam' group by 1 order by 2 desc limit 1
+is mahine kitni entry hui | =total
+coat ka daam kya tha 2023 me | =price
+pichle saal kitna kharcha hua | select sum(value) from sent where fy='2025-26'
+do saal pehle kitna daan hua tha | =total
+sari kab aayi thi last | select max(date) from received where kind='purchase' and item='Sari'
+kis kis ko coat diye | select place,sum(quantity) from sent where item='Coat' group by 1
+kya chirgaon ko kuch mila hai is saal | select sum(quantity) from sent where place='Chirgaon' and fy='2026-27'
+sabse mehnga saman | =price
+kitni jagah saman jata hai | =count
+jinko is saal kuch nahi mila unki list | =missing
+sabse jyada kis din saman gaya | select date,sum(quantity) from sent group by 1 order by 2 desc limit 1
+2023-24 aur 2024-25 me kitna antar hai | select sum(case when fy='2023-24' then quantity end), sum(case when fy='2024-25' then quantity end) from sent
+kya kam padne wala hai | =outlook,stock
+wrong entry ko theek kaise kare | =guide
+how many shawls have been distributed | select sum(quantity) from sent where item='Shawl'
+total no of children woolen given in 2025-26 | select sum(quantity) from sent where item='Children woolen' and fy='2025-26'
+what was sent to birdha | select item,sum(quantity) from sent where place='Birdha' group by 1
+quantity of notebooks sent to baragaon | select sum(quantity) from sent where place='Baragaon' and item='Note book'
+how many notebooks did we give out between 01-04-2023 and 30-09-2023 | select sum(quantity) from sent where item='Note book' and date between '2023-04-01' and '2023-09-30'
+which town has got the most ganga jal | select place,sum(quantity) from sent where item='Ganga Jal 200 ml' and place!='Not recorded' group by 1 order by 2 desc limit 1
+top 3 items by value in 2024-25 | select item,sum(value) s from sent where fy='2024-25' group by 1 order by 2 desc limit 3
+amount spent on saris last year | select sum(value) from sent where item='Sari' and fy='2025-26'
+highest donation month ever by value | select month,sum(value) from sent group by 1 order by 2 desc limit 1
+how many ladies woolen are in the store right now | select in_stock from stock where item='Ladies woolen'
+stock of ladies suit on 1st april 2025 | select sum(quantity) from moves where item='Ladies suit' and date<='2025-04-01'
+which goods have zero stock | select item from stock where active=1 and (in_stock<=0 or minimum>0 and in_stock<minimum)
+how many gents woolen were received in november 2025 | select sum(quantity) from received where kind='purchase' and item='Gents woolen' and month='2025-11'
+who is the supplier of blankets | =list,count
+last purchase date of saris | select max(date) from received where kind='purchase' and item='Sari'
+coats bought versus coats given | =flow
+how many villages did we serve in 2026-27 | select count(distinct place) from sent where fy='2026-27' and place!='Not recorded'
+which places got t-shirts but not in 2026-27 | =list,missing
+percent of value from saris in 2026-27 | select 100.0*sum(case when item='Sari' then value else 0 end)/sum(value) from sent where fy='2026-27'
+compare coats and shawls in 2024-25 | select item,sum(quantity) from sent where item in('Coat','Shawl') and fy='2024-25' group by 1
+is 2026-27 better than 2023-24 | =compare,change
+why did sari donations increase this year | =why
+monthly average of notebooks in 2023-24 | =average
+largest dispatch to lalitpur | =biggest
+when was the first donation to babina | select min(date) from sent where place='Babina'
+what did we do on 15-09-2023 | =entries,list
+who received the coats | =list,rank
+sunita devi total | =total,profile
+show me the price history of sari | =price
+when will the notebooks run out | =outlook
+forecast for the next 3 months | =outlook
+make a chart of saris by month in 2024-25 | select month,sum(quantity) from sent where item='Sari' and fy='2024-25' group by 1
+donations by quarter in 2025-26 | =trend
+compare all categories this year | =list,rank
+how to do a stock count | =guide
+how can i make a report | =guide
+where do i change my password | =guide
+who made this software | =unknown,bot,list
+tell me about the taj mahal | =unknown
+इस महीने कितने गेट पास बने | select count(distinct id) from sent where month='2027-01'
+किस विभाग का सामान सबसे ज्यादा गया | select department,sum(quantity) from sent group by 1 order by 2 desc limit 1
+पुरुष ऊनी कितने बचे हैं | select in_stock from stock where item='Gents woolen'
+2023-24 में कुल दान का मूल्य क्या था | select sum(value) from sent where fy='2023-24'
+लेडीज़ सूट पिछले साल कितने दिए | select sum(quantity) from sent where item='Ladies suit' and fy='2025-26'
+पिछले तीन महीनों में कहाँ कहाँ सामान गया | =list
+सबसे बड़ा दान कब हुआ | =biggest,rank,when
+कौन सा सामान सबसे कम बचा है | =stock
+कोट खत्म होने वाले हैं क्या | =outlook,stock
+कंबल किसने मांगे | =list,rank
+aaj tak kitne coat gaye | select sum(quantity) from sent where item='Coat'
+kis item ka stock sabse zyada hai | select item,in_stock from stock order by 2 desc limit 1
+2025 me kitni sari aayi | select sum(quantity) from received where kind='purchase' and item='Sari' and date like '2025%'
+pichle mahine sabse zyada kya gaya | select item,sum(quantity) from sent where month='2026-12' group by 1 order by 2 desc limit 1
+lalitpur ko aakhri baar notebook kab bheji | select max(date) from sent where place='Lalitpur' and item='Note book'
+total stock ki keemat | select sum(price*max(0,in_stock)) from stock
+konsi jagah sirf ek baar saman gaya | =list,rank,count
+kitne gate pass bane 2025-26 me | select count(distinct id) from sent where fy='2025-26'
+sabse zyada entry kisne ki | =rank
+kya is saal pichle saal se jyada diya | =compare,change
+stock me kaunsa saman kam hai | =stock
+how many coats given in total in december across 2024 | select sum(quantity) from sent where item='Coat' and month='2024-12'
+what is the total number of t-shirts we distributed | select sum(quantity) from sent where item='T-shirt'
+number of notebooks lalitpur received last year | select sum(quantity) from sent where place='Lalitpur' and item='Note book' and fy='2025-26'
+which locations received masks in 2022-23 | select distinct place from sent where item='Mask' and fy='2022-23'
+name the item that went to the most places | =rank
+what did the trust temples get | select item,sum(quantity) from sent where place_type='temple' group by 1
+how many pant shirts were given to sansadiya karyalay in january 2025 | select sum(quantity) from sent where item='Pant & shirt' and place='Sansadiya Karyalay' and month='2025-01'
+who took goods in december 2026 | =list,rank
+rupee value of goods sent to babina in 2026-27 | select sum(value) from sent where place='Babina' and fy='2026-27'
+which month had the fewest gate passes in 2025-26 | =rank
+what is available in store | =stock
+do we need more shawls | =outlook,stock
+how many notebooks can we still give | select in_stock from stock where item='Note book'
+stock on 31-03-2025 of all items | =stock
+goods received this week | =list,total
+how much coat did we receive in december 2024 | select sum(quantity) from received where kind='purchase' and item='Coat' and month='2024-12'
+give me last five entries of goods received | =entries
+what was returned in 2025 | select item,sum(quantity) from received where kind='return' and date like '2025%' group by 1
+ratio of saris to total clothes | =share,unknown
+how does babina rank this year | =rank,total,profile,summary
+tell me the growth in value over the years | =trend,change
+did woolen donation go down in 2025-26 | select sum(case when fy='2024-25' then quantity end), sum(case when fy='2025-26' then quantity end) from sent where category='Woolen clothes'
+what is the date of the first mask donation | select min(date) from sent where item='Mask'
+how many days has it been since babina got a coat | select max(date) from sent where place='Babina' and item='Coat'
+what is the price of children clothes | select price from prices where item='Children clothes' and to_date is null
+which items got costlier | =price,unknown,change
+which items will finish before march | =outlook
+help me enter goods received | =guide,write
+i made a wrong entry what to do | =guide
+how do i see old entries | =guide,entries
+who are you | =bot
+what is the capital of india | =unknown
+साड़ी सबसे ज्यादा किस जगह गई 2024-25 में | select place,sum(quantity) from sent where item='Sari' and fy='2024-25' group by 1 order by 2 desc limit 1
+दिसंबर 2024 में कितने रुपये का सामान बांटा गया | select sum(value) from sent where month='2024-12'
+इस साल कौन सी चीज सबसे ज्यादा दी गई | select item,sum(quantity) from sent where fy='2026-27' group by 1 order by 2 desc limit 1
+कितनी जगहों पर टी-शर्ट गई | select count(distinct place) from sent where item='T-shirt' and place!='Not recorded'
+स्टॉक में सबसे ज्यादा क्या है | select item,in_stock from stock order by 2 desc limit 1
+लेडीज़ सूट का रेट कितना है | select price from prices where item='Ladies suit' and to_date is null
+अब तक कुल कितना दान हुआ | select sum(quantity) from sent
+पिछले साल सबसे कम सामान किस महीने गया | select month,sum(quantity) from sent where fy='2025-26' group by 1 order by 2 limit 1
+babina ko december me kya mila | select item,sum(quantity) from sent where place='Babina' and month='2026-12' group by 1
+2024-25 me kitne log ko diya | =count
+kitne sari store me pade hai | select in_stock from stock where item='Sari'
+sabse kam daan wala saal | select fy,sum(quantity) from sent group by 1 order by 2 limit 1
+mask aakhri baar kab diya tha | select max(date) from sent where item='Mask'
+kaun sa saman sabse pehle khatam hoga | =outlook
+lalitpur ko kitne paise ka saman diya | select sum(value) from sent where place='Lalitpur'
+har saal kitne coat gaye | select fy,sum(quantity) from sent where item='Coat' group by 1
+naya user kaise banaye | =guide
+kya sab data sahi hai | =unusual,unknown

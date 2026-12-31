@@ -1,0 +1,235 @@
+# What the assistant learns from. One example in each line, in the plain words of sevarth/words.py:
+# NAME_item, NAME_place, NAME_category, NAME_person, NAME_supplier stand for any name, TIME for any period.
+# Words that nobody taught it may stay as they are written.
+
+[total]
+how many NAME_item
+how many NAME_item TIME
+how many NAME_item NAME_place TIME
+NAME_item NAME_place
+NAME_item NAME_place TIME
+NAME_item TIME
+NAME_item TIME all
+NAME_place TIME
+NAME_place NAME_item
+how many sent TIME
+how many clothes sent
+all sent TIME
+all NAME_item TIME
+how many all NAME_item NAME_place
+NAME_category TIME
+NAME_category NAME_place
+how many NAME_category TIME
+value TIME
+all value
+how many value NAME_item
+value NAME_place TIME
+figure NAME_item TIME
+figures TIME
+how many helped TIME
+how many given away TIME
+TIME all
+work done TIME
+
+[list]
+which NAME_category
+what NAME_place TIME
+which item NAME_place
+which place NAME_item
+list place NAME_item
+list item NAME_place TIME
+where NAME_item
+what all NAME_place
+item NAME_place
+place NAME_item TIME
+who NAME_item
+each place TIME
+each item TIME
+each department TIME
+list place
+list item TIME
+
+[count]
+how many place
+how many item
+how many supplier
+how many people
+how many department
+how many category
+how many vehicle
+how many driver
+how many different place TIME
+how many different item NAME_place
+how many place covered TIME
+how many place reached TIME
+how many towns helped
+
+[stock]
+have NAME_item
+have NAME_item now
+NAME_item now
+how many NAME_item now
+how many NAME_item have now
+how many NAME_item lying
+do have NAME_item
+NAME_item lying godown
+what have now
+position NAME_item
+closing NAME_item
+item now
+left NAME_category
+
+[profile]
+about NAME_item
+about NAME_place
+NAME_item
+NAME_place
+NAME_supplier
+NAME_person
+NAME_category
+story NAME_item
+who NAME_person
+what NAME_item
+everything NAME_place
+all about NAME_supplier
+
+[summary]
+summary TIME
+summary
+TIME summary
+how going
+situation
+important things TIME
+important points
+what should know TIME
+what new
+brief TIME
+meeting points
+main facts TIME
+tell something
+
+[outlook]
+stock need TIME
+prepare winter
+winter preparation
+plan TIME
+what plan
+enough NAME_item
+when NAME_item end
+which item end
+next season
+
+[trend]
+month TIME
+NAME_item month
+NAME_item year
+NAME_place year
+over years
+development NAME_item
+NAME_item over time
+TIME month month
+busy month
+
+[rank]
+most NAME_item
+most NAME_place
+most place
+most item
+least item
+least place
+favourite item
+popular item
+popular item TIME
+most popular
+most important place
+winner place
+leader place TIME
+
+[entries]
+last entries
+entries TIME
+entries NAME_place
+last
+last sent
+last received
+what happened TIME
+activity TIME
+what done TIME
+latest news
+
+[compare]
+TIME TIME
+NAME_item NAME_item
+NAME_place NAME_place
+NAME_item NAME_item TIME
+better TIME TIME
+NAME_place NAME_place TIME
+
+[change]
+better TIME
+worse TIME
+doing better TIME
+progress TIME
+progress
+improved TIME
+NAME_item TIME better
+
+[missing]
+which place without
+place left out TIME
+places forgotten TIME
+neglected place
+which place not covered TIME
+item unused
+item idle
+dead item
+slow moving item
+
+[delivery]
+where gate pass
+reached
+goods reached
+delivery status
+delivery
+status delivery
+
+[unusual]
+anything wrong
+something wrong
+check data
+data correct
+data quality
+too large
+problem data
+
+[guide]
+password
+forgot password
+language
+backup
+import excel
+photo add
+new user
+help
+login problem
+report make
+stock count do
+
+[unknown]
+capital france
+weather
+cricket score
+prime minister
+joke
+who win election
+love
+write poem
+stock market
+gold today
+translate
+recipe
+news
+your age
+football
+movie
+java code

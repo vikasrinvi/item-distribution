@@ -1032,5 +1032,17 @@
  "Write the name of the model exactly, for example :name.": "मॉडल का नाम ठीक-ठीक लिखें, जैसे :name.",
  "Delete": "हटाएं",
  "Over all dates there is this:": "सभी तारीखों में यह है:",
- "All of it: :name.": "सब: :name."
+ "All of it: :name.": "सब: :name.",
+ "Working out the figures": "आंकड़े निकाल रहा हूँ",
+ "Looking once more": "एक बार फिर देख रहा हूँ",
+ "Open this entry": "यह एंट्री खोलें",
+ "Result": "नतीजा",
+ "The Python assistant is ready.": "पायथन सहायक तैयार है।",
+ "The Python assistant is not installed. A simpler assistant answers.": "पायथन सहायक इंस्टॉल नहीं है। अभी एक सरल सहायक जवाब देता है।",
+ "The Python assistant does not start. A simpler assistant answers.": "पायथन सहायक शुरू नहीं हो रहा। अभी एक सरल सहायक जवाब देता है।",
+ "It works out the answers from the entries, in about a second and without internet. To install it, install Python and start ai-setup.bat once.": "यह एंट्रियों से जवाब निकालता है, करीब एक सेकंड में और बिना इंटरनेट के। इसके लिए Python इंस्टॉल करें और ai-setup.bat एक बार चलाएं।",
+ "For questions in unusual words it can ask a language model as well. That is optional.": "अलग तरह के शब्दों वाले सवालों में यह भाषा मॉडल से भी पूछ सकता है। यह जरूरी नहीं है।",
+ "Worked out from the entries of the register.": "रजिस्टर की एंट्रियों से निकाला गया।",
+ "The assistant can only read, never change anything.": "सहायक सिर्फ पढ़ सकता है, कुछ बदल नहीं सकता।",
+ "Set up the Python assistant": "पायथन सहायक लगाएं"
 }

@@ -66,6 +66,8 @@ class ChatTest extends RegisterTestCase
         $this->assertStringContainsString('375', $m->text);
         $chat = Chat::first();
         $this->assertStringContainsString('210', $this->ask('and mask?', $chat)->text);
+        $this->ask('how many saris did we give to babina this year?', $chat);
+        $this->assertStringContainsString('40', $this->ask('last year?', $chat)->text, 'goes on from the last answer, not from the first');
 
         $m = $this->ask('how many saris did we give to babina this year?');
         $this->assertStringContainsString('25', $m->text);

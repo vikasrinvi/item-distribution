@@ -1,0 +1,364 @@
+{
+"item": [
+[
+"Pant & shirt",
+"पैंट-शर्ट"
+],
+[
+"Ladies suit",
+"लेडीज़ सूट"
+],
+[
+"Sari",
+"साड़ी"
+],
+[
+"Children clothes",
+"बच्चों के कपड़े"
+],
+[
+"Sanitary napkin",
+"सैनिटरी नैपकिन"
+],
+[
+"Gents woolen",
+"पुरुष ऊनी"
+],
+[
+"Ladies woolen",
+"महिला ऊनी"
+],
+[
+"Shawl",
+"शॉल"
+],
+[
+"Coat",
+"कोट"
+],
+[
+"Children woolen",
+"बच्चों के ऊनी"
+],
+[
+"Ganga Jal 200 ml",
+"गंगा जल 200 ml"
+],
+[
+"Note book",
+"नोटबुक"
+],
+[
+"Tiles",
+"टाइल्स"
+],
+[
+"Granite",
+"ग्रेनाइट"
+],
+[
+"T-shirt",
+"टी-शर्ट"
+],
+[
+"Ayush Kwath 450 ml",
+"आयुष क्वाथ 450 ml"
+],
+[
+"Mask",
+"मास्क"
+],
+[
+"Oximeter",
+"ऑक्सीमीटर"
+],
+[
+"B-PEP machine",
+"बी-पेप मशीन"
+],
+[
+"Dental chair",
+"डेंटल चेयर"
+],
+[
+"Blanket",
+"कंबल"
+],
+[
+"Printed blanket",
+"प्रिंटेड कंबल"
+],
+[
+"Bag, MRP 425",
+"बैग, MRP 425"
+],
+[
+"Bag, MRP 200 (Anurag Sharma)",
+"बैग, MRP 200 (अनुराग शर्मा)"
+],
+[
+"Bag, MRP 200 (Trust)",
+"बैग, MRP 200 (ट्रस्ट)"
+]
+],
+"category": [
+[
+"Plain clothes",
+"सादे कपड़े"
+],
+[
+"Woolen clothes",
+"ऊनी कपड़े"
+],
+[
+"Kambal",
+"कंबल"
+],
+[
+"Mukesh items",
+"मुकेश सामान"
+],
+[
+"Ganga Jal",
+"गंगा जल"
+],
+[
+"Anand note book items",
+"आनंद नोटबुक सामान"
+],
+[
+"Tiles detail",
+"टाइल्स विवरण"
+],
+[
+"Anand tee shirt",
+"आनंद टी-शर्ट"
+],
+[
+"Anand bag",
+"आनंद बैग"
+]
+],
+"department": [
+[
+"Plain clothes",
+"सादे कपड़े"
+],
+[
+"Woolen clothes",
+"ऊनी कपड़े"
+],
+[
+"Ganga Jal",
+"गंगा जल"
+],
+[
+"Anand note book items",
+"आनंद नोटबुक सामान"
+],
+[
+"Tiles detail",
+"टाइल्स विवरण"
+],
+[
+"Anand tee shirt",
+"आनंद टी-शर्ट"
+],
+[
+"Mukesh items",
+"मुकेश सामान"
+],
+[
+"Kambal",
+"कंबल"
+],
+[
+"Anand bag",
+"आनंद बैग"
+]
+],
+"place": [
+[
+"Sansadiya Karyalay",
+"सांसदीय कार्यालय"
+],
+[
+"Lalitpur",
+"ललितपुर"
+],
+[
+"Mauranipur",
+"मऊरानीपुर"
+],
+[
+"Babina",
+"बबीना"
+],
+[
+"Chirgaon",
+"चिरगांव"
+],
+[
+"Manglam",
+"मंगलम"
+],
+[
+"Tehroli",
+"टहरौली"
+],
+[
+"Talbehat",
+"तालबेहट"
+],
+[
+"Baidyanath Factory",
+"बैद्यनाथ फैक्टरी"
+],
+[
+"Stadium",
+"स्टेडियम"
+],
+[
+"Not recorded",
+"दर्ज नहीं"
+],
+[
+"Baragaon",
+"बड़ागांव"
+],
+[
+"Birdha",
+"बिरधा"
+],
+[
+"Trust temples",
+"ट्रस्ट मंदिर"
+],
+[
+"Camp at Orchha",
+null
+]
+],
+"of": {
+"Pant & shirt": [
+"Plain clothes",
+"Plain clothes",
+"piece"
+],
+"Ladies suit": [
+"Plain clothes",
+"Plain clothes",
+"piece"
+],
+"Sari": [
+"Plain clothes",
+"Plain clothes",
+"piece"
+],
+"Children clothes": [
+"Plain clothes",
+"Plain clothes",
+"piece"
+],
+"Sanitary napkin": [
+"Plain clothes",
+"Plain clothes",
+"piece"
+],
+"Gents woolen": [
+"Woolen clothes",
+"Woolen clothes",
+"piece"
+],
+"Ladies woolen": [
+"Woolen clothes",
+"Woolen clothes",
+"piece"
+],
+"Shawl": [
+"Woolen clothes",
+"Woolen clothes",
+"piece"
+],
+"Coat": [
+"Woolen clothes",
+"Woolen clothes",
+"piece"
+],
+"Children woolen": [
+"Woolen clothes",
+"Woolen clothes",
+"piece"
+],
+"Note book": [
+"Anand note book items",
+"Anand note book items",
+"piece"
+],
+"T-shirt": [
+"Anand tee shirt",
+"Anand tee shirt",
+"piece"
+],
+"Mask": [
+"Mukesh items",
+"Mukesh items",
+"piece"
+],
+"Oximeter": [
+"Mukesh items",
+"Mukesh items",
+"piece"
+],
+"B-PEP machine": [
+"Mukesh items",
+"Mukesh items",
+"piece"
+],
+"Blanket": [
+"Kambal",
+"Kambal",
+"piece"
+],
+"Printed blanket": [
+"Kambal",
+"Kambal",
+"piece"
+],
+"Bag, MRP 425": [
+"Anand bag",
+"Anand bag",
+"piece"
+],
+"Bag, MRP 200 (Anurag Sharma)": [
+"Anand bag",
+"Anand bag",
+"piece"
+],
+"Bag, MRP 200 (Trust)": [
+"Anand bag",
+"Anand bag",
+"piece"
+],
+"Ayush Kwath 450 ml": [
+"Mukesh items",
+"Mukesh items",
+"piece"
+],
+"Ganga Jal 200 ml": [
+"Ganga Jal",
+"Ganga Jal",
+"piece"
+],
+"Tiles": [
+"Tiles detail",
+"Tiles detail",
+"sqft"
+],
+"Granite": [
+"Tiles detail",
+"Tiles detail",
+"sqft"
+]
+}
+}

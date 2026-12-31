@@ -21,3 +21,6 @@ yarn-error.log
 /storage/app/attachments
 /storage/app/mpdf
 /database/*.sqlite
+/ai/venv
+__pycache__/
+*.pyc
