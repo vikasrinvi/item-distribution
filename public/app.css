@@ -341,3 +341,22 @@ thead tr.by th { padding: 6px 6px 8px; } thead tr.by input, thead tr.by select {
   .bulktable .c-item, .bulktable .c-remark { grid-column: 1 / -1; } .bulktable input, .bulktable tbody tr:not(.used) input { border-color: #8b96b3; min-height: 48px; } .bulktable .pic { top: 32px; } .bulktable .left { text-align: left; padding-top: 10px; }
   .bulkadd .all { flex-wrap: wrap; } .bulkadd .all input { width: 100%; } .bulk .savebar { flex-wrap: wrap; } .bulk .savebar .btn { width: 100%; }
 }
+
+/* ---------- assistant ---------- */
+.btn.ai { background: var(--wait); border-color: var(--wait); color: var(--ink); gap: 6px; } .btn.ai:hover, .btn.ai[aria-current] { background: #dea700; border-color: #dea700; }
+.chat { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; align-items: start; }
+.talks { position: sticky; top: 16px; } .talks .btn { width: 100%; } .talks h2 { font-size: 17px; margin: 22px 0 6px; color: var(--soft); } .talks ul { list-style: none; margin: 14px 0 0; padding: 0; } .talks h2 + ul { margin-top: 0; }
+.talks li a { display: block; padding: 8px 12px 6px; border-radius: 6px; color: var(--ink); text-decoration: none; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .talks li a:hover { background: var(--paper); } .talks li a.on { background: var(--out-tint); font-weight: 600; }
+.talk { max-width: 900px; min-width: 0; width: 100%; } .talk .head { margin-bottom: 12px; } .talk .head h1 { font-size: 26px; min-width: 0; overflow-wrap: anywhere; }
+.turns { min-height: 40vh; padding-bottom: 12px; } .say { margin-top: 24px; scroll-margin-top: 14px; }
+.say.me { display: flex; justify-content: flex-end; } .say.me p { background: var(--out); color: #fff; padding: 11px 18px 9px; border-radius: 14px 14px 3px 14px; max-width: 80%; overflow-wrap: anywhere; }
+.say.bot { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; } .say.bot .face { margin-top: 2px; border-radius: 6px; } .say.bot .words { font-size: 18px; } .say.wait .words { grid-column: 1 / -1; }
+.say .text p + p { margin-top: 8px; } .say .text ul { margin: 6px 0; padding-left: 22px; } .say .text li { margin: 3px 0; } .say .msg { margin: 14px 0 0; font-size: 16px; }
+.say .graph { margin-top: 16px; } .say .chart { padding: 14px 16px 10px; } .proof { margin-top: 14px; } .proof summary { cursor: pointer; font-weight: 600; font-size: 16px; color: var(--out); padding: 5px 0; } .proof .scroll { max-height: 430px; overflow: auto; } .proof table { font-size: 16px; } .proof .total td { font-weight: 700; } .proof .hint { margin-top: 6px; }
+.say .go { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 16px; } .say .from { margin-top: 8px; color: var(--soft); font-size: 15px; }
+.loom { display: block; width: 150px; height: 7px; margin-bottom: 9px; border-radius: 2px; background: var(--selvedge); background-size: 76px 7px; animation: loom 1.300s linear infinite; } @keyframes loom { to { background-position: 76px 0; } } .step { display: inline; color: var(--soft); } .secs { color: var(--soft); margin-left: 10px; font-size: 16px; }
+.compose { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: flex-end; background: var(--ground); padding: 14px 0 10px; z-index: 4; } .compose textarea { resize: none; min-height: 54px; padding: 13px 16px 9px; } .compose .btn { min-height: 54px; min-width: 96px; } .talk .under { font-size: 15px; }
+.tries { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; } .tries button { text-align: left; padding: 14px 18px 12px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: 600 17px/1.35 Mukta, sans-serif; cursor: pointer; } .tries button:hover { border-color: var(--out); background: var(--out-tint); }
+.aistate::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 9px; border-radius: 50%; background: #8b96b3; } .aistate.on::before { background: var(--in); } .steps3 { margin: 6px 0 14px; padding-left: 24px; }
+@media (max-width: 900px) { .chat { grid-template-columns: minmax(0, 1fr); gap: 0; } .talks { position: static; order: 2; margin-top: 26px; } .say.me p { max-width: 92%; } }
+@media (prefers-reduced-motion: reduce) { .loom { animation: none; } }

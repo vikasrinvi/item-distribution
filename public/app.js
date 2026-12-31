@@ -172,8 +172,20 @@
   document.addEventListener('click', e => drops.forEach(d => { if (!d.contains(e.target)) d.open = false; }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') drops.forEach(d => { if (d.open) { d.open = false; d.querySelector('summary').focus(); } }); });
 
-  // Chart values under the pointer or finger
-  if ($$('[data-tip]').length) {
+  // Chart values under the pointer or finger. Charts can also arrive later, with an answer of the assistant.
+  window.dressCharts = root => {
+    $$('[data-turn]', root).forEach(b => {
+      if (b.ready) return; b.ready = true;
+      b.hidden = !!document.querySelector('.tools'); // the report builder has one button for all its charts
+      b.addEventListener('click', () => $$('.plot', b.closest('.chart')).forEach(p => { p.hidden = !p.hidden; }));
+    });
+    // A name in the key lifts its own marks out of the chart
+    $$('.key li[data-s]', root).forEach(li => {
+      if (li.ready) return; li.ready = true;
+      const box = li.closest('.chart'), on = v => $$('svg [data-s]', box).forEach(m => { m.style.opacity = v && m.dataset.s !== li.dataset.s ? .12 : ''; });
+      li.addEventListener('pointerenter', () => on(true)); li.addEventListener('pointerleave', () => on(false));
+    });
+    if (document.querySelector('.tip') || !$$('[data-tip]', root).length) return;
     const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.append(tip);
     const show = e => {
       const m = e.target.closest && e.target.closest('[data-tip]');
@@ -192,18 +204,8 @@
     document.addEventListener('pointermove', show); document.addEventListener('pointerdown', show);
     document.addEventListener('focusin', e => { const m = e.target.closest('[data-tip]'); if (m && m.matches(':focus-visible')) { const r = m.getBoundingClientRect(); show({ target: m, clientX: r.left + r.width / 2, clientY: r.top }); } });
     document.addEventListener('focusout', () => { tip.hidden = true; });
-    // A name in the key lifts its own marks out of the chart
-    $$('.key li[data-s]').forEach(li => {
-      const box = li.closest('.chart'), on = v => $$('svg [data-s]', box).forEach(m => { m.style.opacity = v && m.dataset.s !== li.dataset.s ? .12 : ''; });
-      li.addEventListener('pointerenter', () => on(true)); li.addEventListener('pointerleave', () => on(false));
-    });
-  }
-
-  // Any chart can be turned after it is drawn; the other drawing is already on the page
-  $$('[data-turn]').forEach(b => {
-    b.hidden = !!document.querySelector('.tools'); // the report builder has one button for all its charts
-    b.addEventListener('click', () => $$('.plot', b.closest('.chart')).forEach(p => { p.hidden = !p.hidden; }));
-  });
+  };
+  window.dressCharts(document);
 
   // Tables that are on the page as a whole: search, a filter for each column, and sorting by the heading
   $$('table[data-table]').forEach(t => {

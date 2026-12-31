@@ -53,6 +53,11 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 - **Goods received > Only where the party is missing** lists old entries without a party.
 - **Dashboard** shows findings in plain sentences, a forecast with its tested error, main goods, places, stock that runs out, and unusual entries. It is all worked out on this computer; the methods are named at the foot of the page.
 - **Ask your data** understands names from the lists and words for time, place and order, in English and Hindi. It is not an internet AI.
+- **Ask AI** is a chat about the register, in Hindi, English or Hindi in English letters. It only reads, and only what the user may see.
+  - Without any setup the built-in assistant answers. It knows the usual questions about stock, donations, places, forecasts, entries and how to use the system.
+  - For free wording, switch on a free AI model on the same computer: install Ollama from ollama.com/download, run `ai-setup.bat` once with internet, then look at **Settings > Assistant (AI)**. It needs about 8 GB of memory and works offline afterwards. Without a graphics card an answer can take a minute or more.
+  - The model gets every figure from fixed, read-only look-ups. The table is shown under the answer, and numbers that are in no look-up are marked.
+  - An online service with the OpenAI interface also works (address and model in Settings, `AI_KEY` in `.env`). Questions and figures then leave the building.
 - Every list can be searched and filtered. Lists of entries search on the server; reports, stock and name lists search, filter by column and sort in the browser.
 - **Report builder** compares several chosen items in their own colours. Rupees and pieces get a chart each. X and Y axis can be switched.
 - Entries are made in this order: financial year, department, items, date, quantity.

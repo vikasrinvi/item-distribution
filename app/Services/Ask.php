@@ -46,7 +46,7 @@ class Ask
     {
     }
 
-    /** @return array{config: array, words: array<int, array{0: string, 1: string}>} settings, and what was understood */
+    /** @return array{config: array, words: array<int, array{0: string, 1: string}>, left: string, told: array} settings, what was understood, what was not, and which parts were really said */
     public function read(string $question): array
     {
         $this->q = ' '.trim(preg_replace('/[\s,?!।"\'()]+/u', ' ', mb_strtolower($question))).' ';
@@ -77,6 +77,7 @@ class Ask
                 $c['measures'][] = $m;
             }
         }
+        $told = (bool) $c['measures'];
         // "received value" is not known, so a value is always that of goods sent.
         $c['measures'] = array_values(array_diff($c['measures'], in_array('value', $c['measures'], true) ? ['sent'] : [])) ?: ['sent'];
 
@@ -108,6 +109,7 @@ class Ask
                 }
             }
         }
+        $free = $by;
         if (! $by) {
             $by = [$time === 'day' || $time === 'month' || (isset($c['items']) && ! isset($c['limit'])) || (isset($c['destinations']) && isset($c['items'])) ? 'month' : (isset($c['destinations']) || isset($c['categories']) || isset($c['departments']) ? 'item' : ($time ? 'item' : 'fy'))];
         }
@@ -122,7 +124,7 @@ class Ask
         $left = trim(preg_replace('/ (?:how|many|much|did|do|we|the|of|in|to|for|and|from|with|show|me|total|all|was|were|is|are|by|per|a|an|on|at|give|get|got|कितना|कितनी|कितने|में|को|का|की|के|और|से|है|हैं|गया|गई|गए|हुआ|कुल|दिखाओ|दिखाएं)(?= )/u', ' ', $this->q));
         $left !== '' && $this->words[] = ['?', preg_replace('/\s+/', ' ', $left)];
 
-        return ['config' => $c, 'words' => $this->words];
+        return ['config' => $c, 'words' => $this->words, 'left' => $left, 'told' => ['measures' => $told, 'by' => (bool) $free, 'names' => array_values(array_intersect(array_keys($c), ['items', 'destinations', 'categories', 'departments', 'suppliers', 'people'])), 'time' => isset($c['from'])]];
     }
 
     private function plain(string $s): string

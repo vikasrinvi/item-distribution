@@ -31,4 +31,7 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // The key of an online AI service. It stays out of the database, so it is in no backup.
+    'ai' => ['key' => env('AI_KEY')],
+
 ];

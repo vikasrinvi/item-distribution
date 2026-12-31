@@ -4,6 +4,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BuilderController;
 use App\Http\Controllers\BulkController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataController;
@@ -39,6 +40,10 @@ Route::middleware(['auth', 'ready', 'daily.backup'])->group(function () {
     Route::get('/', [HomeController::class, 'index'])->name('home');
     Route::get('find', FindController::class)->name('find');
     Route::get('help', HelpController::class)->name('help');
+    // The assistant only reads; each of its tools checks what the user may see
+    Route::get('assistant/{chat?}', [ChatController::class, 'show'])->name('chat')->whereNumber('chat');
+    Route::post('assistant', [ChatController::class, 'ask'])->name('chat.ask')->middleware('throttle:20,1');
+    Route::delete('assistant/{chat}', [ChatController::class, 'destroy'])->name('chat.destroy')->whereNumber('chat');
     Route::get('my-entries', [HomeController::class, 'mine'])->name('mine');
 
     // Donation: many items in one table. Each kind checks its own permissions.
