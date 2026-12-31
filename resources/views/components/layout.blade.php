@@ -6,14 +6,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ $title }} | {{ __('Cloth Distribution') }}</title>
+<title>{{ $title }} | {{ __('Sevarth') }}</title>
 <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ asset('app.css') }}?v={{ config('app.version') }}">
 <script src="{{ asset('app.js') }}?v={{ config('app.version') }}" defer></script>
 </head>
 <body class="{{ $u?->isWorker() ? 'worker' : '' }}">
 <header class="top"><div class="top-in">
-  <a class="brand" href="{{ route('home') }}">{{ __('Cloth Distribution') }}</a>
+  <a class="brand" href="{{ route('home') }}"><img src="{{ asset('favicon.svg') }}" alt="" width="30" height="30">{{ __('Sevarth') }}</a>
   @if($u && ! $u->must_change_password)<form class="find" action="{{ route('find') }}" role="search"><label for="q" class="sr">{{ __('Search') }}</label><input id="q" type="search" name="q" value="{{ request()->routeIs('find') ? request('q') : '' }}" maxlength="100" placeholder="{{ $office ? __('VR no., bill, gate pass or item') : __('VR no. or item') }}"><button class="btn small">{{ __('Search') }}</button></form>
   <a class="btn small help" href="{{ route('help') }}#{{ \App\Support\Help::topicFor() }}"><span aria-hidden="true">?</span> {{ __('Help') }}</a>@endif
   @auth<span class="who">{{ $u->name }} <small>{{ $u->role?->name }}</small></span>@endauth

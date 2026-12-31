@@ -48,5 +48,18 @@
  "status.submitted": "Waiting",
  "unit.piece": "Pieces",
  "unit.sqft": "Sq. ft.",
- "status.open": "Not finished"
+ "status.open": "Not finished",
+ "chart.small": "Small charts",
+ "method.average": "Method: the average of the last 12 months.",
+ "method.last_year": "Method: the same month of last year.",
+ "method.same_month": "Method: the average of the same month in earlier years.",
+ "method.season": "Method: the present level, adjusted for the season.",
+ "trust.good": "It is reliable: in tests it was off by :p on average.",
+ "trust.fair": "It is a fair guide: in tests it was off by :p on average.",
+ "trust.rough": "Take it as a rough guide only: in tests it was off by :p on average.",
+ "stockstate.out": "Nothing left",
+ "stockstate.soon": "Buy now",
+ "stockstate.watch": "Plan to buy",
+ "stockstate.enough": "Enough",
+ "stockstate.still": "Not moving"
 }

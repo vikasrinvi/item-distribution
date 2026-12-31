@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 /** Turns the choices on the report screen (rows, columns, figures, filters, chart) into one table and one chart. */
 class ReportBuilder
 {
-    public const CHARTS = ['none', 'bar', 'stacked', 'line', 'pie'];
+    public const CHARTS = ['bar', 'stacked', 'line', 'pie', 'small', 'none'];
 
     private const TIME = ['fy', 'quarter', 'month', 'day'];
 
@@ -68,17 +68,17 @@ class ReportBuilder
     {
         $p = [
             'month' => [__('Goods sent by month'), ['rows' => ['month'], 'measures' => ['sent', 'value'], 'chart' => 'bar']],
-            'item_year' => [__('Item by financial year'), ['rows' => ['category', 'item'], 'col' => 'fy', 'measures' => ['sent'], 'chart' => 'none']],
-            'dest_item' => [__('Destination by item'), ['rows' => ['destination'], 'col' => 'item', 'measures' => ['sent'], 'chart' => 'none']],
+            'item_year' => [__('Item by financial year'), ['rows' => ['category', 'item'], 'col' => 'fy', 'measures' => ['sent'], 'chart' => 'bar']],
+            'dest_item' => [__('Destination by item'), ['rows' => ['destination'], 'col' => 'item', 'measures' => ['sent'], 'sort' => 'high', 'chart' => 'stacked']],
             'top_dest' => [__('Ten largest destinations'), ['rows' => ['destination'], 'measures' => [$this->seesValues() ? 'value' : 'sent'], 'sort' => 'high', 'limit' => 10, 'chart' => 'bar']],
             'category' => [__('Share of each category'), ['rows' => ['category'], 'measures' => [$this->seesValues() ? 'value' : 'sent'], 'sort' => 'high', 'chart' => 'pie']],
             'cat_year' => [__('Category in each year'), ['rows' => ['fy'], 'col' => 'category', 'measures' => [$this->seesValues() ? 'value' : 'sent'], 'chart' => 'stacked']],
             'in_out' => [__('Received and sent by month'), ['rows' => ['month'], 'measures' => ['received', 'sent', 'returned'], 'chart' => 'line']],
-            'department' => [__('Department report'), ['rows' => ['department', 'item'], 'measures' => ['received', 'sent', 'value'], 'chart' => 'none']],
-            'supplier' => [__('Received from each supplier'), ['rows' => ['supplier', 'item'], 'measures' => ['received'], 'chart' => 'none']],
-            'person' => [__('Person by item'), ['rows' => ['person'], 'col' => 'item', 'measures' => ['sent'], 'chart' => 'none']],
+            'department' => [__('Department report'), ['rows' => ['department', 'item'], 'measures' => ['received', 'sent', 'value'], 'chart' => 'bar']],
+            'supplier' => [__('Received from each supplier'), ['rows' => ['supplier', 'item'], 'measures' => ['received'], 'chart' => 'bar']],
+            'person' => [__('Person by item'), ['rows' => ['person'], 'col' => 'item', 'measures' => ['sent'], 'chart' => 'stacked']],
             'reviewer' => [__('Issued by and reviewed by'), ['rows' => ['entered_by', 'reviewed_by'], 'measures' => ['entries', 'sent'], 'chart' => 'none']],
-            'vehicle' => [__('Vehicle and driver trips'), ['rows' => ['vehicle', 'driver'], 'measures' => ['entries', 'sent'], 'chart' => 'none']],
+            'vehicle' => [__('Vehicle and driver trips'), ['rows' => ['vehicle', 'driver'], 'measures' => ['entries', 'sent'], 'chart' => 'bar']],
             'daily' => [__('Daily register'), ['rows' => ['day', 'vr', 'item'], 'measures' => ['received', 'sent'], 'chart' => 'none']],
         ];
         if (! \App\Models\Setting::approval()) {
@@ -109,10 +109,25 @@ class ReportBuilder
             $out[$f] = array_values(array_filter(array_map('intval', (array) ($c[$f] ?? []))));
         }
 
+        // Several chosen items (or places, people...) are compared, not silently added up, unless that is asked for.
+        $out['together'] = ! $col && (($c['col'] ?? null) === 'none' || ! empty($c['together']));
+        $out['flip'] = ! empty($c['flip']);
+        if (! $col && ! $out['together']) {
+            foreach (self::FILTERS as $f => $d) {
+                if (count($out[$f]) > 1 && ! in_array($d, $rows, true)) {
+                    $out['col'] = $d;
+                    break;
+                }
+            }
+        }
+
         return $out;
     }
 
-    /** @return array{table: Table, chart: ?Chart, config: array} */
+    /** Filter on the screen => what it chooses. */
+    private const FILTERS = ['items' => 'item', 'categories' => 'category', 'departments' => 'department', 'destinations' => 'destination', 'people' => 'person', 'suppliers' => 'supplier'];
+
+    /** @return array{table: Table, chart: ?Chart, charts: Chart[], insights: string[], config: array} */
     public function run(array $config, ?string $title = null): array
     {
         $c = $this->clean($config);
@@ -174,6 +189,7 @@ class ReportBuilder
             return 0;
         });
         $all = count($rowKeys);
+        $every = $rowKeys;
         $notes = [];
         if ($c['limit'] && $all > $c['limit']) {
             $rowKeys = array_slice($rowKeys, 0, $c['limit'], true);
@@ -244,25 +260,31 @@ class ReportBuilder
         if (isset($measures['value']) && $this->unrated) {
             $notes[] = __('No rate is set in some years for: :items. Those quantities have no value here.', ['items' => implode(', ', array_keys($this->unrated))]);
         }
-        $t->notes = $notes;
+        $t->notes = array_merge($t->notes, $notes);
 
-        return ['table' => $t, 'chart' => $this->chart($c, $title, $rowKeys, $cols, $data, $rowTotals, $measures, $label), 'config' => $c];
+        $charts = $this->charts($c, $title, $rowKeys, $cols, $data, $rowTotals, $measures, $label, $t);
+
+        return ['table' => $t, 'chart' => $charts[0] ?? null, 'charts' => $charts, 'insights' => $this->insights($c, $every, $rowTotals, $colTotals, $grand, $measures, $label), 'config' => $c];
     }
 
     /** @var array<string, true> */
     private array $unrated = [];
 
-    private function chart(array $c, string $title, array $rowKeys, array $cols, array $data, array $rowTotals, array $measures, callable $label): ?Chart
+    /** @return Chart[] one for each kind of figure: rupees, pieces and entries never share an axis */
+    private function charts(array $c, string $title, array $rowKeys, array $cols, array $data, array $rowTotals, array $measures, callable $label, Table $t): array
     {
         if ($c['chart'] === 'none' || ! $rowKeys) {
-            return null;
+            return [];
         }
         $time = in_array($c['rows'][0], self::TIME, true);
-        $kind = $c['chart'];
         // Bars over time stand up and run left to right; names are easier to read on lying bars.
-        $kind = $kind === 'bar' && $time ? 'column' : $kind;
-        $max = ['bar' => 25, 'column' => 36, 'stacked' => 36, 'line' => 60, 'pie' => 500][$kind];
+        $kind = $c['chart'] === 'bar' && $time ? 'column' : $c['chart'];
+        $standing = in_array($kind, ['bar', 'column', 'stacked'], true) && ($time !== $c['flip']);
+        $max = match (true) { $kind === 'line' => 60, $kind === 'pie' => 500, $standing => $time ? 36 : 20, default => 25 };
         $keys = $time ? array_slice($rowKeys, -$max, null, true) : array_slice($rowKeys, 0, $max, true);
+        if (count($rowKeys) > count($keys)) {
+            $t->notes[] = $time ? __('The chart shows the last :n of :all; the table shows all.', ['n' => count($keys), 'all' => count($rowKeys)]) : __('The chart shows the first :n of :all; the table shows all.', ['n' => count($keys), 'all' => count($rowKeys)]);
+        }
         if (in_array($c['rows'][0], ['month', 'quarter', 'fy'], true) && count($c['rows']) === 1) {
             $keys = array_slice($this->withGaps($c['rows'][0], $keys), -$max, null, true);
         }
@@ -270,26 +292,101 @@ class ReportBuilder
         foreach ($keys as $p) {
             $labels[] = implode(' / ', array_map(fn ($d, $k) => $d === 'day' ? Fmt::date($k) : $label($d, $k), $c['rows'], $p));
         }
-        $first = array_key_first($measures);
-        $series = [];
+        $make = function (string $kind, string $title, array $series, bool $money, bool $parts) use ($labels, $time, $c) {
+            $x = new Chart($kind, $title, $labels, $series, '', $money);
+            [$x->time, $x->parts, $x->flip] = [$time, $parts, $c['flip']];
+
+            return $x;
+        };
+        $byCol = fn (string $m) => array_combine(array_map(fn ($ck) => $label($c['col'], $ck), $cols), array_map(fn ($ck) => array_map(fn ($rk) => $data[$rk][$ck][$m] ?? null, array_keys($keys)), $cols));
+        $total = fn (string $m) => array_map(fn ($rk) => $rowTotals[$rk][$m] ?? null, array_keys($keys));
+        $by = $c['col'] ? self::dimensions()[$c['col']] : '';
+        $money = fn (string $m) => $measures[$m][1] === 'money';
+        $out = [];
         if ($c['col'] && $kind !== 'pie') {
-            foreach ($cols as $ck) {
-                $series[$label($c['col'], $ck)] = array_map(fn ($rk) => $data[$rk][$ck][$first] ?? null, array_keys($keys));
+            foreach ($measures as $m => [$ml]) {
+                $series = $byCol($m);
+                if ($kind !== 'small') {
+                    count($series) > count(Chart::COLOURS) && $t->notes['others'] = __('The chart names the largest :n; the rest is under Others. Choose "Small charts" to see each one.', ['n' => count(Chart::COLOURS) - 1]);
+                    $out[] = $make($kind, __(':figure, each :what in its own colour', ['figure' => $ml, 'what' => mb_strtolower($by)]), $series, $money($m), true);
+
+                    continue;
+                }
+                // One small chart each, all with the same scale.
+                $series = array_slice(array_filter($series, fn ($v) => (bool) array_filter($v)), 0, 24, true);
+                $top = max(array_map(fn ($v) => max(array_map('floatval', $v)), $series) ?: [0]);
+                foreach ($series as $name => $v) {
+                    $x = $make($time ? 'column' : 'bar', $name, [$ml => $v], $money($m), false)->narrow();
+                    $x->top = $top;
+                    $out[] = $x;
+                }
             }
         } else {
-            // Rupees and pieces never share one axis: only figures of the first one's kind are drawn together.
+            $groups = [];
             foreach ($measures as $m => [$ml, $type]) {
-                if ($type === $measures[$first][1] && ($m === 'entries') === ($first === 'entries')) {
-                    $series[$ml] = array_map(fn ($rk) => $rowTotals[$rk][$m] ?? null, array_keys($keys));
-                }
-                if ($kind === 'pie') {
-                    break;
-                }
+                $groups[$kind === 'pie' || $kind === 'small' || $m === 'entries' ? $m : $type][$ml] = $m;
+            }
+            foreach ($groups as $g) {
+                $x = $make($kind === 'small' ? ($time ? 'column' : 'bar') : $kind, count($groups) > 1 ? implode(', ', array_keys($g)) : $title, array_map($total, $g), $money(reset($g)), false);
+                $out[] = $kind === 'small' && count($groups) > 1 ? $x->narrow() : $x;
             }
         }
-        $chart = new Chart($kind, $title, $labels, $series, '', $measures[$first][1] === 'money');
 
-        return $chart->isEmpty() ? null : $chart;
+        return array_values(array_filter($out, fn ($x) => ! $x->isEmpty()));
+    }
+
+    /** The report in a few plain sentences, for somebody who does not want to read the table. */
+    private function insights(array $c, array $rowKeys, array $rowTotals, array $colTotals, array $grand, array $measures, callable $label): array
+    {
+        $m = array_key_first($measures);
+        $sum = (float) ($grand[$m] ?? 0);
+        if ($sum <= 0 || ! $rowKeys) {
+            return [];
+        }
+        $say = fn (float $n) => $measures[$m][1] === 'money' ? __('Rs.').' '.Fmt::money(round($n)) : Fmt::qty($n);
+        $name = fn (string $rk) => implode(' / ', array_map(fn ($d, $k) => $d === 'day' ? Fmt::date($k) : $label($d, $k), $c['rows'], $rowKeys[$rk]));
+        $pc = fn (float $n) => number_format(100 * $n / $sum, 0).'%';
+        $out = [];
+        foreach ($measures as $k => [$l, $type]) {
+            $n = (float) ($grand[$k] ?? 0);
+            $n && $out[] = __(':figure in all: :n', ['figure' => preg_replace('/ \([^)]*\)$/', '', $l), 'n' => $type === 'money' ? __('Rs.').' '.Fmt::money(round($n)) : Fmt::qty($n)]).'.';
+        }
+        $v = array_filter(array_map(fn ($k) => (float) ($rowTotals[$k][$m] ?? 0), array_combine(array_keys($rowKeys), array_keys($rowKeys))));
+        arsort($v);
+        $keys = array_map('strval', array_keys($v));
+        if (count($v) > 1) {
+            $out[] = __('The largest is :name with :n (:p).', ['name' => $name($keys[0]), 'n' => $say($v[$keys[0]]), 'p' => $pc($v[$keys[0]])]);
+        }
+        if (count($v) > 5 && ! in_array($c['rows'][0], self::TIME, true)) {
+            $out[] = __('The first three together make up :p of everything.', ['p' => $pc(array_sum(array_slice($v, 0, 3)))]);
+        }
+        if (in_array($c['rows'][0], ['fy', 'month', 'quarter'], true) && count($c['rows']) === 1 && count($v) > 2) {
+            $time = array_map('strval', array_keys($rowKeys));
+            sort($time);
+            [$b, $a] = array_slice($time, -2);
+            // The newest one is usually not over yet, so it is not judged.
+            $now = array_search($a, [substr(now()->toDateString(), 0, 7), FinancialYear::nameFor(now())], true) !== false;
+            if ($now) {
+                [$b, $a] = array_slice($time, -3, 2);
+            }
+            // Seasons are strong, so a month is held against the same month a year before.
+            if ($c['rows'][0] !== 'fy') {
+                $b = $c['rows'][0] === 'month' ? ((int) $a - 1).substr($a, 4) : ((int) $a - 1).'-'.substr($a, 2, 2).substr($a, 7);
+            }
+            if (isset($rowKeys[$b]) && ($rowTotals[$b][$m] ?? 0) > 0 && ($rowTotals[$a][$m] ?? 0) > 0) {
+                $out[] = __(':a compared with :b: :n.', ['a' => $name($a), 'b' => $name($b), 'n' => Chart::change($rowTotals[$a][$m], $rowTotals[$b][$m])]);
+            }
+        }
+        if ($c['col'] && count($colTotals) > 1) {
+            $w = array_filter(array_map(fn ($x) => (float) ($x[$m] ?? 0), $colTotals));
+            arsort($w);
+            if ($w) {
+                $k = (string) array_key_first($w);
+                $out[] = __('In the comparison, :name is ahead with :n (:p).', ['name' => $label($c['col'], $k), 'n' => $say(reset($w)), 'p' => $pc(reset($w))]);
+            }
+        }
+
+        return $out;
     }
 
     /** Months without entries stay on the axis, so a quiet period is not hidden. */

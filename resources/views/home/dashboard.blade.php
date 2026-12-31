@@ -1,5 +1,5 @@
 <x-layout :title="__('Home')">
-<div class="head"><h1>{{ __('Home') }}</h1>
+<div class="head"><h1>{{ __('Home') }}</h1>@can('reports.view')<a class="btn" href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a>@endcan
 @can('receipts.create')<a class="btn in" href="{{ route('receipts.create') }}">{{ __('Goods received') }}</a>@endcan @can('issues.create')<a class="btn main" href="{{ route('issues.create') }}">{{ __('Goods sent') }}</a>@endcan</div>
 @if($unset->isNotEmpty())<p class="msg warn">{{ __('Choose departments for: :names. They cannot see or enter any goods until then.', ['names' => $unset->pluck('name')->join(', ')]) }} <a href="{{ route('users.index') }}">{{ __('Users') }}</a></p>@endif
 @can('data.import')

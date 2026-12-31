@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Setting;
-use App\Support\Chart;
 use App\Support\Table;
 use Illuminate\Support\Carbon;
 use Mpdf\Config\ConfigVariables;
@@ -24,13 +23,13 @@ class Exporter
     private const MONEY = '[>=10000000]##\,##\,##\,##0.00;[>=100000]##\,##\,##0.00;#,##0.00';
 
     /** Send one table in the asked format, or null when it should be shown on screen. */
-    public function respond(Table $table, ?string $format, ?Chart $chart = null)
+    public function respond(Table $table, ?string $format, array $charts = [])
     {
         abort_if($format && auth()->user() && ! auth()->user()->allows('data.export'), 403);
 
         return match ($format) {
             'xlsx' => $this->xlsx([$table], $table->file),
-            'pdf' => $this->pdf(view('pdf.table', ['table' => $table, 'chart' => $chart])->render(), $table->file, count($table->columns) > 7),
+            'pdf' => $this->pdf(view('pdf.table', ['table' => $table, 'charts' => $charts])->render(), $table->file, count($table->columns) > 7),
             default => null,
         };
     }

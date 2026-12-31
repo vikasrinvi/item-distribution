@@ -4,6 +4,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BuilderController;
 use App\Http\Controllers\CorrectionController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataController;
 use App\Http\Controllers\DispatchController;
 use App\Http\Controllers\FindController;
@@ -98,6 +99,7 @@ Route::middleware(['auth', 'ready', 'daily.backup'])->group(function () {
 
     // Reports
     Route::middleware('can:reports.view')->group(function () {
+        Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::get('report-builder', [BuilderController::class, 'show'])->name('builder');
         Route::get('reports/sheet', [ReportController::class, 'sheet'])->name('reports.sheet');
         Route::get('reports/{name?}', [ReportController::class, 'show'])->name('reports');

@@ -16,6 +16,7 @@ class Menu
         $list = fn (string $t) => [MasterController::title($t), route('masters.index', $t), $at('masters.*') && $r->route('type') === $t, MasterController::permission($t)];
         $menu = [
             [__('Home'), route('home'), $at('home')],
+            [__('Dashboard'), route('dashboard'), $at('dashboard'), 'reports.view'],
             [__('Master data'), [$list('items'), $list('categories'), $list('departments'), $list('suppliers'), $list('people'), [__('Item prices'), route('prices.index'), $at('prices.*'), 'masters.rates'], [__('Financial years'), route('years.index'), $at('years.*'), 'masters.rates']]],
             [__('Dispatch master'), [$list('destinations'), $list('vehicles'), $list('drivers')]],
             [__('Transactions'), [

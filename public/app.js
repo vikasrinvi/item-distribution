@@ -88,11 +88,25 @@
     const show = e => {
       const m = e.target.closest && e.target.closest('[data-tip]');
       tip.hidden = !m; if (!m) return;
-      tip.textContent = m.dataset.tip;
+      if (tip.shown !== m) {
+        tip.shown = m; tip.textContent = '';
+        m.dataset.tip.split('\n').forEach((l, i) => {
+          const d = document.createElement(i ? 'div' : 'b'), c = l.match(/^(#[0-9a-f]{6}) (.*)$/i);
+          if (c) { const s = document.createElement('i'); s.style.background = c[1]; d.append(s, c[2]); } else d.textContent = l;
+          tip.append(d);
+        });
+      }
       const w = tip.offsetWidth, x = Math.min(Math.max(8, e.clientX - w / 2), innerWidth - w - 8);
       tip.style.left = x + 'px'; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 14) + 'px';
     };
     document.addEventListener('pointermove', show); document.addEventListener('pointerdown', show);
+    document.addEventListener('focusin', e => { const m = e.target.closest('[data-tip]'); if (m && m.matches(':focus-visible')) { const r = m.getBoundingClientRect(); show({ target: m, clientX: r.left + r.width / 2, clientY: r.top }); } });
+    document.addEventListener('focusout', () => { tip.hidden = true; });
+    // A name in the key lifts its own marks out of the chart
+    $$('.key li[data-s]').forEach(li => {
+      const box = li.closest('.chart'), on = v => $$('svg [data-s]', box).forEach(m => { m.style.opacity = v && m.dataset.s !== li.dataset.s ? .12 : ''; });
+      li.addEventListener('pointerenter', () => on(true)); li.addEventListener('pointerleave', () => on(false));
+    });
   }
 
   // Words in the guide

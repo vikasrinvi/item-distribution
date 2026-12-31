@@ -11,16 +11,31 @@ class Chart
     /** Fixed order, checked for colour-blind readers. Never cycled: an eighth series is folded into "Other". */
     public const COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
 
-    private const OTHER = '#8b96b3';
+    protected const OTHER = '#8b96b3';
 
-    private const INK = '#17203a';
+    protected const INK = '#17203a';
 
-    private const SOFT = '#525c78';
+    protected const SOFT = '#525c78';
 
-    private const GRID = '#dde2ee';
+    protected const GRID = '#dde2ee';
+
+    /** The labels are days, months or years: then a value is compared with the one before it. */
+    public bool $time = false;
+
+    /** The series are parts of one whole, so they may be added up. */
+    public bool $parts = false;
+
+    /** X and Y axis changed over: bars that stood lie down, and the other way round. */
+    public bool $flip = false;
+
+    /** A fixed end of the axis, so that small charts beside each other can be compared. */
+    public ?float $top = null;
+
+    /** A colour other than the first, for a chart with one series. */
+    public ?string $one = null;
 
     /** Drawing width. Narrow charts use a smaller one, so their words stay readable. */
-    private int $w = 960;
+    protected int $w = 960;
 
     public function narrow(): static
     {
@@ -37,6 +52,11 @@ class Chart
     public function __construct(public string $kind, public string $title, public array $labels, public array $series, public string $unit = '', public bool $money = false)
     {
         if (count($this->series) > count(self::COLOURS)) {
+            // The largest keep their own colour, in the order they came; the rest is put together.
+            $sums = array_map(fn ($v) => array_sum(array_map('floatval', $v)), $this->series);
+            arsort($sums);
+            $big = array_slice($sums, 0, count(self::COLOURS) - 1, true);
+            $this->series = array_intersect_key($this->series, $big) + $this->series;
             $keep = array_slice($this->series, 0, count(self::COLOURS) - 1, true);
             $rest = array_fill(0, count($labels), 0.0);
             foreach (array_slice($this->series, count(self::COLOURS) - 1, null, true) as $v) {
@@ -59,9 +79,9 @@ class Chart
         return true;
     }
 
-    private function colour(int $i): string
+    protected function colour(int $i): string
     {
-        return array_keys($this->series)[$i] === __('Others') ? self::OTHER : self::COLOURS[$i];
+        return array_keys($this->series)[$i] === __('Others') ? self::OTHER : ($this->one && count($this->series) === 1 ? $this->one : self::COLOURS[$i]);
     }
 
     public static function short(float $n): string
@@ -76,23 +96,23 @@ class Chart
         };
     }
 
-    private function full(float $n): string
+    protected function full(float $n): string
     {
         return $this->money ? __('Rs.').' '.Fmt::money(round($n)) : trim(Fmt::qty($n).' '.$this->unit);
     }
 
-    private function text(float $x, float $y, string $s, string $anchor = 'start', string $fill = self::SOFT, int $size = 14, string $weight = '400'): string
+    protected function text(float $x, float $y, string $s, string $anchor = 'start', string $fill = self::SOFT, int $size = 14, string $weight = '400'): string
     {
         return sprintf('<text x="%.1f" y="%.1f" text-anchor="%s" fill="%s" font-size="%d" font-weight="%s" font-family="Mukta, sans-serif">%s</text>', $x, $y, $anchor, $fill, $size, $weight, e($s));
     }
 
-    private function cut(string $s, int $n): string
+    protected function cut(string $s, int $n): string
     {
         return mb_strlen($s) > $n ? mb_substr($s, 0, $n - 1).'…' : $s;
     }
 
     /** A clean top for the axis and four or five steps. */
-    private function scale(float $max): array
+    protected function scale(float $max): array
     {
         if ($max <= 0) {
             return [1.0, [0.0, 1.0]];
@@ -115,8 +135,11 @@ class Chart
         return [$top, $ticks];
     }
 
-    private function max(): float
+    public function max(): float
     {
+        if ($this->top) {
+            return $this->top;
+        }
         if ($this->kind === 'stacked') {
             $sum = [];
             foreach ($this->series as $v) {
@@ -136,12 +159,61 @@ class Chart
         [$h, $body] = match ($this->kind) {
             'pie' => $this->pie(),
             'line' => $this->line(),
-            'column' => $this->columns(false),
-            'stacked' => $this->columns(true),
-            default => $this->bars(),
+            'stacked' => $this->flip !== ! $this->time ? $this->bars(true) : $this->columns(true),
+            default => $this->flip !== ($this->kind === 'bar') ? $this->bars(false) : $this->columns(false),
         };
 
         return sprintf('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="%s">%s</svg>', $this->w, $h, $this->w, $h, e($this->title), $body);
+    }
+
+    /**
+     * Everything worth knowing about one mark, one fact per line. A line that starts with a colour gets a small square of it.
+     */
+    protected function tip(int $i, int $s): string
+    {
+        $names = array_keys($this->series);
+        $name = $names[$s];
+        $n = (float) ($this->series[$name][$i] ?? 0);
+        $out = [$this->labels[$i]];
+        $pc = fn (float $a, float $b) => $b > 0 ? number_format(100 * $a / $b, 1).'%' : '';
+        if (count($names) === 1) {
+            $all = array_map('floatval', $this->series[$name]);
+            $out[] = $this->colour(0).' '.$name.': '.$this->full($n);
+            $sum = array_sum($all);
+            $sum > 0 && $out[] = __('Share of all shown: :n', ['n' => $pc($n, $sum)]);
+            $rank = 1 + count(array_filter($all, fn ($x) => $x > $n));
+            count($all) > 2 && $n > 0 && $out[] = __('Rank :n of :all', ['n' => $rank, 'all' => count(array_filter($all))]);
+        } else {
+            foreach ($names as $j => $x) {
+                $v = $this->series[$x][$i] ?? null;
+                ($v || $j === $s) && $out[] = $this->colour($j).' '.$x.': '.$this->full((float) $v).($j === $s ? ' ◂' : '');
+            }
+            if ($this->parts) {
+                $sum = array_sum(array_map(fn ($v) => max(0, (float) ($v[$i] ?? 0)), $this->series));
+                $out[] = __('Together: :n', ['n' => $this->full($sum)]);
+                $sum > 0 && $out[] = __(':name is :n of it', ['name' => $name, 'n' => $pc($n, $sum)]);
+            }
+        }
+        if ($this->time && $i > 0) {
+            $b = (float) ($this->series[$name][$i - 1] ?? 0);
+            $b > 0 && $out[] = __('Change since :before: :n', ['before' => $this->labels[$i - 1], 'n' => self::change($n, $b)]);
+        }
+
+        return implode("\n", $out);
+    }
+
+    /** "+12%", "−40%"; from five times upwards the factor is easier to grasp. */
+    public static function change(float $now, float $before): string
+    {
+        if ($before <= 0) {
+            return '';
+        }
+        $p = 100 * ($now - $before) / $before;
+        if (abs($p) < .05) {
+            return __('no change');
+        }
+
+        return $p >= 400 ? __(':n times as much', ['n' => Fmt::qty(round($now / $before, 1))]) : ($p >= 0 ? '+' : '−').number_format(abs($p), abs($p) < 10 ? 1 : 0).'%';
     }
 
     /** Only shown for two or more series. */
@@ -155,7 +227,7 @@ class Chart
     }
 
     /** A bar with a rounded end and a square foot. */
-    private function bar(float $x, float $y, float $w, float $h, string $fill, string $tip, string $round): string
+    protected function bar(float $x, float $y, float $w, float $h, string $fill, string $tip, string $round, int $s = 0): string
     {
         $r = min(4, $w, $h);
         $d = match ($round) {
@@ -164,12 +236,12 @@ class Chart
             default => sprintf('M%.1f %.1fh%.1fv%.1fh-%3$.1fz', $x, $y, $w, $h),
         };
 
-        return sprintf('<path d="%s" fill="%s" data-tip="%s"/>', $d, $fill, e($tip));
+        return sprintf('<path d="%s" fill="%s" data-s="%d" data-tip="%s"/>', $d, $fill, $s, e($tip));
     }
 
-    private function bars(): array
+    protected function bars(bool $stack): array
     {
-        $k = count($this->series);
+        $k = $stack ? 1 : count($this->series);
         $th = $k === 1 ? 20 : max(8, min(16, (int) (44 / $k)));
         $band = $k * ($th + 2) + 14;
         $left = $this->w < 800 ? 180 : 230;
@@ -185,18 +257,22 @@ class Chart
         foreach ($this->labels as $i => $label) {
             $y = $i * $band + 7;
             $o .= $this->text($left - 10, $y + ($k * ($th + 2)) / 2 + 4, $this->cut($label, $this->w < 800 ? 22 : 30), 'end', self::INK, 15);
-            $s = 0;
-            foreach ($this->series as $name => $v) {
+            $at = 0.0;
+            foreach (array_values($this->series) as $s => $v) {
                 $n = max(0, (float) ($v[$i] ?? 0));
-                if ($n > 0) {
-                    $w = max(2, $pw * $n / $top);
-                    $yy = $y + $s * ($th + 2);
-                    $o .= $this->bar($left, $yy, $w, $th, $this->colour($s), $label.($k > 1 ? ', '.$name : '').': '.$this->full($n), 'right');
-                    if ($k === 1) {
-                        $o .= $this->text($left + $w + 8, $yy + $th / 2 + 5, self::short($n), 'start', self::INK);
-                    }
+                if ($n <= 0) {
+                    continue;
                 }
-                $s++;
+                $w = max(2, $pw * $n / $top);
+                $yy = $stack ? $y : $y + $s * ($th + 2);
+                $o .= $this->bar($left + $at, $yy, $stack ? max(1, $w - 2) : $w, $th, $this->colour($s), $this->tip($i, $s), $stack ? 'none' : 'right', $s);
+                $stack && $at += $w;
+                if ($k === 1 && ! $stack) {
+                    $o .= $this->text($left + $w + 8, $yy + $th / 2 + 5, self::short($n), 'start', self::INK);
+                }
+            }
+            if ($stack && $at > 0) {
+                $o .= $this->text($left + $at + 6, $y + $th / 2 + 5, self::short(array_sum(array_map(fn ($v) => max(0, (float) ($v[$i] ?? 0)), $this->series))), 'start', self::INK);
             }
         }
         $o .= sprintf('<path d="M%d 0V%d" stroke="%s"/>', $left, $h - 28, self::SOFT);
@@ -204,7 +280,7 @@ class Chart
         return [$h, $o];
     }
 
-    private function frame(array $ticks, float $top, int $left, int $base, int $height): string
+    protected function frame(array $ticks, float $top, int $left, int $base, int $height): string
     {
         $o = '';
         foreach ($ticks as $t) {
@@ -215,21 +291,31 @@ class Chart
         return $o;
     }
 
-    private function under(int $left, int $base, float $slot): string
+    /** @return array{0: int, 1: string} room needed below the axis, and the labels */
+    protected function under(int $left, int $base, float $slot): array
     {
-        $n = count($this->labels);
-        $every = max(1, (int) ceil(max(array_map('mb_strlen', $this->labels) ?: [1]) * 8.5 / $slot));
+        $longest = max(array_map('mb_strlen', $this->labels) ?: [1]);
+        $every = max(1, (int) ceil($longest * 8.5 / $slot));
         $o = '';
+        if ($every > 1 && ! $this->time) {
+            // A name may not be left out, so names lean instead.
+            foreach ($this->labels as $i => $l) {
+                $x = $left + ($i + .5) * $slot + 5;
+                $o .= sprintf('<g transform="rotate(-38 %.1f %d)">%s</g>', $x, $base + 16, $this->text($x, $base + 16, $this->cut($l, 20), 'end', self::INK));
+            }
+
+            return [30 + (int) (min(20, $longest) * 5.2), $o];
+        }
         foreach ($this->labels as $i => $l) {
             if ($i % $every === 0) {
                 $o .= $this->text($left + ($i + .5) * $slot, $base + 22, $this->cut($l, 22), 'middle', self::INK);
             }
         }
 
-        return $n ? $o : '';
+        return [36, $o];
     }
 
-    private function columns(bool $stack): array
+    protected function columns(bool $stack): array
     {
         [$left, $base, $height] = [84, 300, 280];
         [$top, $ticks] = $this->scale($this->max());
@@ -250,22 +336,24 @@ class Chart
                 $n = max(0, (float) ($v[$i] ?? 0));
                 if ($n > 0) {
                     $px = $height * $n / $top;
-                    $tip = $label.(count($this->series) > 1 ? ', '.$name : '').': '.$this->full($n);
+                    $tip = $this->tip($i, $s);
                     if ($stack) {
-                        $o .= $this->bar($x, $base - $up - $px, $th, max(1, $px - ($s < $last ? 2 : 0)), $this->colour($s), $tip, $s === $last ? 'top' : 'none');
+                        $o .= $this->bar($x, $base - $up - $px, $th, max(1, $px - ($s < $last ? 2 : 0)), $this->colour($s), $tip, $s === $last ? 'top' : 'none', $s);
                         $up += $px;
                     } else {
-                        $o .= $this->bar($x + $s * ($th + 2), $base - $px, $th, max(1, $px), $this->colour($s), $tip, 'top');
+                        $o .= $this->bar($x + $s * ($th + 2), $base - $px, $th, max(1, $px), $this->colour($s), $tip, 'top', $s);
                     }
                 }
                 $s++;
             }
         }
 
-        return [$base + 36, $o.$this->under($left, $base, $slot)];
+        [$room, $names] = $this->under($left, $base, $slot);
+
+        return [$base + $room, $o.$names];
     }
 
-    private function line(): array
+    protected function line(): array
     {
         [$left, $base, $height] = [84, 300, 280];
         [$top, $ticks] = $this->scale($this->max());
@@ -281,18 +369,20 @@ class Chart
                 $y = $base - $height * $n / $top;
                 $pts[] = sprintf('%.1f %.1f', $x, $y);
                 // Long lines would drown in dots; every point still answers to the pointer.
-                $dots .= count($this->labels) > 24 ? '' : sprintf('<circle cx="%.1f" cy="%.1f" r="4" fill="%s" stroke="#fff" stroke-width="2"/>', $x, $y, $this->colour($s));
-                $dots .= sprintf('<circle cx="%.1f" cy="%.1f" r="12" fill="#fff" fill-opacity="0" data-tip="%s"/>', $x, $y, e($label.(count($this->series) > 1 ? ', '.$name : '').': '.$this->full($n)));
+                $dots .= count($this->labels) > 24 ? '' : sprintf('<circle cx="%.1f" cy="%.1f" r="4" fill="%s" stroke="#fff" stroke-width="2" data-s="%d"/>', $x, $y, $this->colour($s), $s);
+                $dots .= sprintf('<circle cx="%.1f" cy="%.1f" r="12" fill="#fff" fill-opacity="0" data-tip="%s"/>', $x, $y, e($this->tip($i, $s)));
             }
-            $o .= sprintf('<path d="M%s" fill="none" stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>', implode('L', $pts), $this->colour($s));
+            $o .= sprintf('<path d="M%s" fill="none" stroke="%s" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" data-s="%d"/>', implode('L', $pts), $this->colour($s), $s);
             $s++;
         }
 
-        return [$base + 36, $o.$dots.$this->under($left, $base, $slot)];
+        [$room, $names] = $this->under($left, $base, $slot);
+
+        return [$base + $room, $o.$dots.$names];
     }
 
     /** A ring with at most seven parts; each part is named beside the ring with its value and share. */
-    private function pie(): array
+    protected function pie(): array
     {
         $v = [];
         foreach (reset($this->series) ?: [] as $i => $n) {
@@ -305,14 +395,17 @@ class Chart
         }
         $sum = array_sum($v) ?: 1;
         $h = max(280, count($v) * 34 + 30);
-        [$cx, $cy, $r, $in] = [190, $h / 2, 125, 74];
+        // Beside another chart the ring is smaller and the list moves closer.
+        $n = $this->w < 800;
+        [$cx, $cy, $r, $in] = $n ? [110, $h / 2, 96, 58] : [190, $h / 2, 125, 74];
+        [$lx, $vx, $px, $cut] = $n ? [226, 545, 612, 20] : [390, 800, 880, 34];
         $a = -M_PI / 2;
         $o = $list = '';
         $i = 0;
         foreach ($v as $name => $n) {
             $c = $name === __('Others') ? self::OTHER : self::COLOURS[$i];
             $b = $a + 2 * M_PI * $n / $sum;
-            $tip = $name.': '.$this->full($n);
+            $tip = $name."\n".$c.' '.array_key_first($this->series).': '.$this->full($n)."\n".__('Share of all shown: :n', ['n' => number_format(100 * $n / $sum, 1).'%']);
             if ($n / $sum > .9999) {
                 $o .= sprintf('<circle cx="%d" cy="%.1f" r="%.1f" fill="none" stroke="%s" stroke-width="%d" data-tip="%s"/>', $cx, $cy, ($r + $in) / 2, $c, $r - $in, e($tip));
             } else {
@@ -321,8 +414,8 @@ class Chart
                 $o .= sprintf('<path d="M%s A%d %d 0 %d 1 %s L%s A%d %d 0 %4$d 0 %s Z" fill="%s" stroke="#fff" stroke-width="2" data-tip="%s"/>', $p($r, $a), $r, $r, $big, $p($r, $b), $p($in, $b), $in, $in, $p($in, $a), $c, e($tip));
             }
             $y = ($h - count($v) * 34) / 2 + $i * 34 + 22;
-            $list .= sprintf('<rect x="390" y="%.1f" width="14" height="14" rx="3" fill="%s"/>', $y - 12, $c).$this->text(414, $y, $this->cut((string) $name, 34), 'start', self::INK, 16)
-                .$this->text(800, $y, $this->full($n), 'end', self::INK, 16, '600').$this->text(880, $y, number_format(100 * $n / $sum, 1).'%', 'end');
+            $list .= sprintf('<rect x="%d" y="%.1f" width="14" height="14" rx="3" fill="%s"/>', $lx, $y - 12, $c).$this->text($lx + 24, $y, $this->cut((string) $name, $cut), 'start', self::INK, 16)
+                .$this->text($vx, $y, $this->full($n), 'end', self::INK, 16, '600').$this->text($px, $y, number_format(100 * $n / $sum, 1).'%', 'end');
             $a = $b;
             $i++;
         }

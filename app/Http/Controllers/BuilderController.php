@@ -10,13 +10,14 @@ use App\Models\ItemCategory;
 use App\Models\Person;
 use App\Models\SavedReport;
 use App\Models\Supplier;
+use App\Services\Ask;
 use App\Services\Exporter;
 use App\Services\ReportBuilder;
 use Illuminate\Http\Request;
 
 class BuilderController extends Controller
 {
-    private const KEYS = ['rows', 'col', 'measures', 'chart', 'sort', 'limit', 'fy', 'from', 'to', 'items', 'categories', 'departments', 'destinations', 'people', 'suppliers'];
+    private const KEYS = ['rows', 'col', 'measures', 'chart', 'sort', 'limit', 'fy', 'from', 'to', 'items', 'categories', 'departments', 'destinations', 'people', 'suppliers', 'together', 'flip'];
 
     public function show(Request $request, Exporter $exporter)
     {
@@ -26,7 +27,12 @@ class BuilderController extends Controller
         $config = $request->only(self::KEYS);
         $title = null;
         $open = null;
-        if (! $config || ! isset($config['rows'])) {
+        $ask = trim(mb_substr((string) $request->input('ask'), 0, 200));
+        $understood = null;
+        if ($ask !== '') {
+            ['config' => $config, 'words' => $understood] = (new Ask($request->user()))->read($ask);
+        }
+        if ($ask === '' && (! $config || ! isset($config['rows']))) {
             if ($request->filled('saved')) {
                 $open = $saved->firstWhere('id', (int) $request->input('saved')) ?? abort(404);
                 [$title, $base] = [$open->name, $open->config];
@@ -41,11 +47,11 @@ class BuilderController extends Controller
         abort_if(isset($request->query()['rows']) && ! $request->user()->allows('reports.build') && ! $request->filled('format'), 403);
         $run = $builder->run($config, $title ?? $request->input('title'));
         if ($request->input('format') === 'xlsx' || $request->input('format') === 'pdf') {
-            return $exporter->respond($run['table'], $request->input('format'), $run['chart']);
+            return $exporter->respond($run['table'], $request->input('format'), $run['charts']);
         }
         $me = $request->user();
 
-        return view('reports.builder', $run + ['presets' => $presets, 'saved' => $saved, 'open' => $open, 'title' => $title, 'dimensions' => ReportBuilder::dimensions(), 'measures' => $builder->measures(),
+        return view('reports.builder', $run + ['ask' => $ask, 'understood' => $understood, 'presets' => $presets, 'saved' => $saved, 'open' => $open, 'title' => $title, 'dimensions' => ReportBuilder::dimensions(), 'measures' => $builder->measures(),
             'years' => FinancialYear::orderByDesc('starts_on')->get(), 'lists' => [
                 'items' => [__('Items'), Item::with('category')->visibleTo($me)->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order])],
                 'categories' => [__('Categories'), ItemCategory::orderBy('sort_order')->get()], 'departments' => [__('Departments'), Department::all()->sortBy('name')],

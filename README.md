@@ -1,4 +1,4 @@
-# Cloth Distribution
+# Sevarth
 
 Stock and distribution register for free clothes, blankets, bags and other goods.
 Laravel 10, PHP 8.1, MySQL. Works without internet. Screens in Hindi and English.
@@ -12,7 +12,7 @@ You need two things on a USB drive: this folder, and the **XAMPP for Windows ins
 3. In the XAMPP Control Panel, start **MySQL**.
 4. Double-click `C:\cloth\setup.bat`.
 5. In the XAMPP Control Panel, start (or restart) **Apache**.
-6. Open **Cloth Distribution** on the desktop, or `http://localhost:8080`.
+6. Open **Sevarth** on the desktop, or `http://localhost:8080`.
 7. Sign in with username `admin` and password `admin123`. You must choose a new password at once.
 
 To start by itself with the computer: run the XAMPP Control Panel as administrator and tick **Service** beside Apache and MySQL.
@@ -49,6 +49,9 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 - Every item line has its own **VR number**, for example `GR2612-418`: goods received, year 26, month 12, serial number 418 of that month. `GS` is goods sent and `SC` a stock count; the letters can be changed in Settings. Every entry gets it as soon as it is saved, and keeps it when it is corrected. Numbers are never used twice.
 - New goods need the party. The bill number and bill date may stay empty. **Goods received > Grid like Excel** is for typing or pasting many lines at once.
 - **Goods received > Only where the party is missing** lists old entries without a party.
+- **Dashboard** shows findings in plain sentences, a forecast with its tested error, main goods, places, stock that runs out, and unusual entries. It is all worked out on this computer; the methods are named at the foot of the page.
+- **Ask your data** understands names from the lists and words for time, place and order, in English and Hindi. It is not an internet AI.
+- **Report builder** compares several chosen items in their own colours. Rupees and pieces get a chart each. X and Y axis can be switched.
 - Entries are made in this order: financial year, department, items, date, quantity.
 - **No approval step**: goods sent and stock counts change the stock as soon as they are saved. **Settings > Approval** switches the step with a second person on again.
 - Goods received, goods sent and stock counts can have an earlier date, except in a closed year. Goods sent need enough stock on that day and for all later entries.

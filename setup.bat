@@ -21,9 +21,10 @@ if errorlevel 1 (
 (
   echo [InternetShortcut]
   echo URL=http://localhost:8080
-) > "%USERPROFILE%\Desktop\Cloth Distribution.url"
+) > "%USERPROFILE%\Desktop\Sevarth.url"
+if exist "%USERPROFILE%\Desktop\Cloth Distribution.url" del "%USERPROFILE%\Desktop\Cloth Distribution.url"
 echo.
 echo Now restart Apache in the XAMPP Control Panel.
-echo Then open "Cloth Distribution" on the desktop.
+echo Then open "Sevarth" on the desktop.
 echo First sign in:  username admin   password admin123
 pause

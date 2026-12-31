@@ -21,7 +21,7 @@ class HelpTest extends RegisterTestCase
         foreach (['en', 'hi'] as $l) {
             foreach (Help::labels($l) as $x) {
                 $this->assertArrayHasKey($x, $hi, "$l: $x");
-                $this->assertTrue(str_starts_with($x, 'receipt.') || str_starts_with($x, 'status.') || str_contains($code, "__('$x')"), "$l: no button {$x}");
+                $this->assertTrue(str_starts_with($x, 'receipt.') || str_starts_with($x, 'status.') || str_starts_with($x, 'chart.') || str_contains($code, "__('$x')"), "$l: no button {$x}");
             }
         }
         foreach (['1', '0'] as $approval) {

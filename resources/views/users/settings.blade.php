@@ -7,6 +7,7 @@
 <p><label for="l">{{ __('Logo on the gate pass') }} @if($logo)<span class="hint">{{ __('A logo is set') }}</span>@endif</label><input id="l" type="file" name="logo" accept="image/png,image/jpeg"></p>
 <p><label for="g">{{ __('Next gate pass number') }}</label><input id="g" type="number" name="next_gate_pass" value="{{ old('next_gate_pass', $next) }}" required></p>
 <p class="wide"><label for="d">{{ __('Second backup folder') }} <span class="hint">{{ __('for example D:\ClothBackup on another drive') }}</span></label><input id="d" name="backup_path" value="{{ old('backup_path', $s['backup_path']) }}"></p>
+<p class="wide"><label for="pb">{{ __('Name under the dashboard') }} <span class="hint">{{ __('who made the analysis; may stay empty') }}</span></label><input id="pb" name="prepared_by" value="{{ old('prepared_by', $s['prepared_by']) }}" maxlength="120"></p>
 </div>
 <fieldset class="vrset"><legend>{{ __('Approval') }}</legend><input type="hidden" name="approval" value="0"><label class="check"><input type="checkbox" name="approval" value="1" @checked(old('approval', $approval))>{{ __('A second person must approve goods sent and stock counts') }}</label><p class="hint" style="margin:4px 0 0">{{ __('Without the tick the stock changes as soon as an entry is saved.') }}</p></fieldset>
 <fieldset class="vrset"><legend>{{ __('Letters of the VR number') }}</legend><p class="hint">{{ __('Letters, then year and month, then the serial number of that month. A change counts only for new entries.') }}</p><div class="fields">

@@ -16,9 +16,9 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Cloth Distribution'),
+    'name' => env('APP_NAME', 'Sevarth'),
 
-    'version' => '2.7.0',
+    'version' => '3.0.0',
 
     /*
     |--------------------------------------------------------------------------
