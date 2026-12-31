@@ -97,7 +97,7 @@ class VoucherTest extends RegisterTestCase
 
     public function test_grid_respects_departments_and_the_party_list(): void
     {
-        $this->actingAs($this->person('store_keeper', ['Clothes'], 'keeper'));
+        $this->actingAs($this->person('store_keeper', ['Plain clothes', 'Woolen clothes'], 'keeper'));
         $this->grid([$this->row(['item' => 'Mask'])])->assertSessionHas('grid_wrong', fn ($w) => array_keys($w[0]) === ['item', 'party']);
         Supplier::create(['name_en' => 'Panipat Mills']);
         $this->grid([$this->row()])->assertSessionHas('done');
@@ -121,7 +121,7 @@ class VoucherTest extends RegisterTestCase
         $this->assertSame(['Savita Ji', '55'], [$r->fresh()->supplier->name_en, $r->fresh()->invoice_no]);
         $this->assertSame(50.0, $this->stock()->balance($this->item()->id));
         $this->get('/receipts?missing=1')->assertDontSee('<td>Sari', false);
-        $clothes = $this->person('manager', ['Clothes'], 'clothes');
+        $clothes = $this->person('manager', ['Plain clothes', 'Woolen clothes'], 'clothes');
         $mask = $this->receive(5, '2026-12-01', 'mask');
         $this->actingAs($clothes)->put("/receipts/$mask->id", ['received_on' => '2026-12-01', 'new_party' => 'Q'])->assertForbidden();
     }

@@ -12,6 +12,7 @@ use App\Models\Setting;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Prices;
+use App\Support\Tabs;
 use Illuminate\Database\Seeder;
 
 /** Safe to run again: it only adds what is missing. */
@@ -50,6 +51,9 @@ class DatabaseSeeder extends Seeder
         ActivityLog::$enabled = false;
         $fy = FinancialYear::forDate(now());
         foreach (self::ITEMS as $c => [$en, $hi, $items]) {
+            if (Item::whereIn('code', array_column($items, 0))->count() === count($items)) {
+                continue; // all there; the category may have another name by now
+            }
             $cat = ItemCategory::firstOrCreate(['name_en' => $en], ['name_hi' => $hi, 'sort_order' => $c + 1]);
             foreach ($items as $n => $i) {
                 $item = Item::firstOrCreate(['code' => $i[0]], ['category_id' => $cat->id, 'name_en' => $i[1], 'name_hi' => $i[2], 'sort_order' => $n + 1] + ($i[4] ?? []));
@@ -67,33 +71,15 @@ class DatabaseSeeder extends Seeder
         if (! User::exists()) {
             User::create(['name' => 'Admin', 'username' => 'admin', 'password' => 'admin123', 'role_id' => Role::named('admin')->id, 'locale' => 'en', 'must_change_password' => true]);
         }
-        $this->departments();
+        // Departments and categories are the tabs of the Excel sheet.
+        $new = ! Department::exists();
+        Tabs::apply();
+        if ($new) {
+            foreach (User::all()->filter(fn ($u) => $u->allows('data.all')) as $u) {
+                $u->departments()->sync(Department::pluck('id'));
+            }
+            Department::fillEntries();
+        }
         ActivityLog::$enabled = true;
-    }
-
-    /** English, Hindi, item categories */
-    private const DEPARTMENTS = [
-        ['Clothes', 'वस्त्र विभाग', ['Plain clothes', 'Woolen clothes']],
-        ['Blankets and medical', 'कंबल और चिकित्सा विभाग', ['Blankets', 'Medical']],
-        ['Gifts and other goods', 'उपहार और अन्य सामान विभाग', ['Gifts', 'Other goods']],
-    ];
-
-    /** Runs once: a starting set of departments, and a department for every item and entry already there. */
-    private function departments(): void
-    {
-        if (Department::exists()) {
-            return;
-        }
-        foreach (self::DEPARTMENTS as [$en, $hi, $cats]) {
-            $d = Department::create(['name_en' => $en, 'name_hi' => $hi]);
-            $d->items()->sync(Item::whereHas('category', fn ($q) => $q->whereIn('name_en', $cats))->pluck('id'));
-        }
-        $first = Department::orderBy('id')->first();
-        $first->items()->syncWithoutDetaching(Item::doesntHave('departments')->pluck('id'));
-        // Everyone else waits until the admin chooses, so nobody can change goods they are not responsible for.
-        foreach (User::all()->filter(fn ($u) => $u->allows('data.all')) as $u) {
-            $u->departments()->sync(Department::pluck('id'));
-        }
-        Department::fillEntries();
     }
 }

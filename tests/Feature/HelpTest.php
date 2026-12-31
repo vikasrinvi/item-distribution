@@ -68,7 +68,7 @@ class HelpTest extends RegisterTestCase
         foreach (['', '999', 'zzz', '%', '0', '99999999999999'] as $q) {
             $this->get('/find?q='.urlencode($q))->assertOk();
         }
-        $clothes = $this->person('manager', ['Clothes'], 'clothes');
+        $clothes = $this->person('manager', ['Plain clothes', 'Woolen clothes'], 'clothes');
         $this->actingAs($clothes)->get('/find?q=GR2612-2')->assertOk()->assertSee('Nothing found that you may see');
         $this->actingAs($this->worker)->get('/find?q=GR2612-1')->assertOk()->assertSee('Nothing found that you may see');
     }

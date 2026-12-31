@@ -498,7 +498,7 @@ class ReportBuilder
                 ->when($ids !== null, fn ($q) => $q->whereIn('l.item_id', $ids))
                 ->when($c['from'], fn ($q, $v) => $q->where("d.$date", '>=', $v))->when($c['to'], fn ($q, $v) => $q->where("d.$date", '<=', $v))
                 ->when($c['items'], fn ($q, $v) => $q->whereIn('l.item_id', $v))->when($c['categories'], fn ($q, $v) => $q->whereIn('x.category_id', $v))
-                ->when($c['departments'], fn ($q, $v) => $q->whereIn('d.department_id', $v))->when($c['destinations'], fn ($q, $v) => $q->whereIn('d.destination_id', $v))
+                ->when($c['departments'], fn ($q, $v) => Department::keepLines($q, $v))->when($c['destinations'], fn ($q, $v) => $q->whereIn('d.destination_id', $v))
                 ->orderBy('l.id');
         };
         $time = function (string $day) {
@@ -508,7 +508,8 @@ class ReportBuilder
 
             return ['day' => $day, 'month' => substr($day, 0, 7), 'fy' => $fy, 'quarter' => $fy.'-'.(intdiv(($m + 8) % 12, 3) + 1)];
         };
-        $base = fn ($r) => ['vr' => $r->vr_no, 'item' => $r->item_id, 'category' => $r->category_id, 'department' => $r->department_id, 'destination' => $r->destination_id, 'dest_type' => $r->ptype,
+        $dep = Department::ofLine();
+        $base = fn ($r) => ['vr' => $r->vr_no, 'item' => $r->item_id, 'category' => $r->category_id, 'department' => $dep($r->item_id, $r->department_id), 'destination' => $r->destination_id, 'dest_type' => $r->ptype,
             'district' => $r->district, 'entered_by' => $r->created_by, 'unit' => $r->unit];
         $cols = ['l.vr_no', 'd.id', 'l.item_id', 'l.quantity', 'x.category_id', 'x.unit', 'd.department_id', 'd.destination_id', 'd.created_by', 'p.type as ptype', 'p.district'];
 

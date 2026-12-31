@@ -872,5 +872,7 @@
  ":n of :all rows": ":all में से :n पंक्तियाँ",
  "Total of the rows shown": "दिख रही पंक्तियों का कुल",
  "Excel and PDF hold all rows.": "Excel और PDF में सभी पंक्तियाँ होती हैं।",
- "contains": "में हो"
+ "contains": "में हो",
+    "Find an item in any department": "किसी भी विभाग का सामान खोजें",
+    "Type to find": "लिखकर खोजें"
 }

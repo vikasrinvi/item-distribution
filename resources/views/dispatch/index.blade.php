@@ -6,7 +6,7 @@
   @include('partials.search')
   <div class="vrbox"><label for="vr">{{ __('VR no.') }}</label><input id="vr" name="vr" value="{{ request('vr') }}" maxlength="30" autocomplete="off" placeholder="{{ \App\Services\Vouchers::series('out', now()->toDateString()) }}-15"></div>
   @include('partials.dates')
-  @foreach(['vehicle' => [__('Vehicle'), $vehicles], 'driver' => [__('Driver'), $drivers]] as $n => [$l, $os])<div><label for="f{{ $n }}">{{ $l }}</label><select id="f{{ $n }}" name="{{ $n }}"><option value="">{{ __('All') }}</option>@foreach($os as $o)<option value="{{ $o->id }}" @selected(request($n) == $o->id)>{{ $o->name }}</option>@endforeach</select></div>@endforeach
+  @foreach(['vehicle' => [__('Vehicle'), $vehicles], 'driver' => [__('Driver'), $drivers]] as $n => [$l, $os])<div><label for="f{{ $n }}">{{ $l }}</label><select id="f{{ $n }}" name="{{ $n }}"><option value="">{{ __('All') }}</option>@foreach($os as $o)<option value="{{ $o->id }}" data-find="{{ $o->seek() }}" @selected(request($n) == $o->id)>{{ $o->name }}</option>@endforeach</select></div>@endforeach
   <button class="btn small">{{ __('Show') }}</button></form>
 @include('partials.ranges')
 @forelse($issues as $i)
@@ -16,8 +16,8 @@
   @if($can && ! $i->lines->every(fn ($l) => auth()->user()->mayUse($l->item_id)))<p class="hint">{{ __('Only a person of every department on this gate pass can change it.') }}</p>
   @elseif($can)<div class="row act">
   @if($i->dispatch_status === 'pending')<form method="post" action="{{ route('dispatch.update', $i) }}" class="inline">@csrf @method('put')<input type="hidden" name="step" value="dispatch">
-    <label>{{ __('Vehicle') }}<select name="vehicle_id"><option value="">{{ __('Not known') }}</option>@foreach($vehicles as $v)<option value="{{ $v->id }}">{{ $v->name }}</option>@endforeach</select></label>
-    <label>{{ __('Driver') }}<select name="driver_id"><option value="">{{ __('Not known') }}</option>@foreach($drivers as $v)<option value="{{ $v->id }}">{{ $v->name }}</option>@endforeach</select></label>
+    <label>{{ __('Vehicle') }}<select name="vehicle_id"><option value="">{{ __('Not known') }}</option>@foreach($vehicles as $v)<option value="{{ $v->id }}" data-find="{{ $v->seek() }}">{{ $v->name }}</option>@endforeach</select></label>
+    <label>{{ __('Driver') }}<select name="driver_id"><option value="">{{ __('Not known') }}</option>@foreach($drivers as $v)<option value="{{ $v->id }}" data-find="{{ $v->seek() }}">{{ $v->name }}</option>@endforeach</select></label>
     <label>{{ __('Date') }}<input type="date" name="dispatched_on" value="{{ now()->toDateString() }}" min="{{ $i->issued_on->toDateString() }}" max="{{ now()->toDateString() }}" required></label>
     <button class="btn main">{{ __('Dispatch') }}</button></form>
   @else @if($i->dispatch_status === 'dispatched')<form method="post" action="{{ route('dispatch.update', $i) }}" class="inline">@csrf @method('put')<input type="hidden" name="step" value="deliver">

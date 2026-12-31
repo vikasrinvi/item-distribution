@@ -6,7 +6,7 @@
   <div><label for="fy">{{ __('Financial year') }}</label><select id="fy" name="fy"><option value="">{{ __('All') }}</option>@foreach($years as $y)<option value="{{ $y->id }}" @selected(request('fy') == $y->id)>{{ $y->name }}</option>@endforeach</select></div>
   @include('partials.dates')
   @foreach(['item' => [__('Item'), $items], 'destination' => [__('Destination'), $places], 'person' => [__('Person'), $people], 'supplier' => [__('Party / supplier'), $suppliers]] as $n => [$l, $os])@if(in_array($n, $filters, true))
-  <div><label for="f-{{ $n }}">{{ $l }}</label><select id="f-{{ $n }}" name="{{ $n }}" data-search><option value="">{{ $name === 'ledger' ? __('Choose') : __('All') }}</option>@foreach($os as $o)<option value="{{ $o->id }}" @selected(request($n) == $o->id)>{{ $o->name }}</option>@endforeach</select></div>@endif @endforeach
+  <div><label for="f-{{ $n }}">{{ $l }}</label><select id="f-{{ $n }}" name="{{ $n }}" data-search><option value="">{{ $name === 'ledger' ? __('Choose') : __('All') }}</option>@foreach($os as $o)<option value="{{ $o->id }}" data-find="{{ $o->seek() }}" @selected(request($n) == $o->id)>{{ $o->name }}</option>@endforeach</select></div>@endif @endforeach
   <button class="btn small">{{ __('Show') }}</button>
 </form>
 @include('partials.ranges')

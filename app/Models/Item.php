@@ -24,6 +24,15 @@ class Item extends Model
 
     protected $casts = ['is_stock_tracked' => 'boolean', 'is_active' => 'boolean', 'mrp' => 'float', 'minimum_stock' => 'float'];
 
+    /** Both names, the category and the departments; worked out once per item and page. */
+    public function seek(): string
+    {
+        app()->bound('item.seek') || app()->instance('item.seek', new \ArrayObject());
+        $known = app('item.seek');
+
+        return $known[$this->id] ??= implode(' ', [$this->name_en, $this->name_hi, str_replace('_', ' ', (string) $this->code), $this->mrp, $this->category?->seek(), $this->departments->map->seek()->join(' ')]);
+    }
+
     public function category()
     {
         return $this->belongsTo(ItemCategory::class, 'category_id');

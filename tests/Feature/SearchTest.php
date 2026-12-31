@@ -50,7 +50,7 @@ class SearchTest extends RegisterTestCase
         $this->get('/receipts?text[]=x')->assertRedirect();
 
         // Goods of another department do not show through the search.
-        $clothes = $this->person('manager', ['Clothes'], 'clothes');
+        $clothes = $this->person('manager', ['Plain clothes', 'Woolen clothes'], 'clothes');
         $this->actingAs($clothes);
         $has('/issues', 'mask', [], ['>GS2612-2<', '>GS2612-1<']);
         $has('/issues', 'sari', ['>GS2612-1<'], ['>GS2612-2<']);

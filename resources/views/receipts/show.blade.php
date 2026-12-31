@@ -9,7 +9,7 @@
 @if($receipt->bill_date)<dt>{{ __('Bill date') }}</dt><dd>@day($receipt->bill_date)</dd>@endif
 @if($receipt->attachment)<dt>{{ __('Photo or PDF of the bill') }}</dt><dd><a href="{{ route('receipts.file', $receipt) }}" target="_blank">{{ __('Open') }}</a></dd>@endif
 @if($receipt->remark)<dt>{{ __('Remark') }}</dt><dd>{{ $receipt->remark }}</dd>@endif
-@if($receipt->department)<dt>{{ __('Department') }}</dt><dd>{{ $receipt->department->name }}</dd>@endif
+@if($receipt->department)<dt>{{ __('Department') }}</dt><dd>{{ $receipt->departmentNames() }}</dd>@endif
 <dt>{{ __('Entered by') }}</dt><dd>{{ $receipt->enteredBy() }}, {{ $receipt->created_at?->format('d-m-Y H:i') }}</dd>
 @if($receipt->status === 'cancelled')<dt>{{ __('Cancelled by') }}</dt><dd>{{ $receipt->canceller?->name }}: {{ $receipt->cancel_reason }}</dd>@endif</dl></div>
 <div class="scroll"><table><thead><tr><th>{{ __('VR no.') }}</th><th>{{ __('Item') }}</th><th class="n">{{ __('Quantity') }}</th></tr></thead><tbody>@foreach($receipt->lines as $l)<tr @class(['hit' => request('vr') == $l->vr_no])><td><b title="{{ \App\Services\Vouchers::explain((string) $l->vr_no, 'in') }}">{{ $l->vr_no }}</b></td><td>{{ $l->item->name }}@if($l->remark) <span class="hint">{{ $l->remark }}</span>@endif</td><td class="n">@qty($l->quantity)</td></tr>@endforeach</tbody></table></div>

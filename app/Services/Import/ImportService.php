@@ -406,7 +406,10 @@ class ImportService
             unset($v['rate'], $v['category']);
             $row = $class::updateOrCreate(['name_en' => $v['name_en']], $v);
             if ($type === 'items' && ! $row->departments()->exists()) {
-                $row->departments()->attach(auth()->user()?->departments()->value('departments.id') ?? \App\Models\Department::orderBy('id')->value('id'));
+                // The department with the name of the category, if this person may use it.
+                $me = auth()->user();
+                $may = \App\Models\Department::orderBy('id')->when($me && ! $me->allows('data.all'), fn ($q) => $q->whereIn('id', $me->departments()->pluck('departments.id')));
+                $row->departments()->attach((clone $may)->where('name_en', $cat->name_en)->value('id') ?? $may->value('id'));
             }
             if ($type === 'items' && $rate !== null && (! auth()->user() || auth()->user()->allows('masters.rates'))) {
                 $today = now()->toDateString();

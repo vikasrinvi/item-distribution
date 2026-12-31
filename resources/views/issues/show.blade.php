@@ -11,7 +11,7 @@
 @if($issue->requester)<dt>{{ __('Requested by') }}</dt><dd>{{ $issue->requester->name }}</dd>@endif
 @if($issue->receiver)<dt>{{ __('Received by') }}</dt><dd>{{ $issue->receiver->name }}</dd>@endif
 @if($issue->remark)<dt>{{ __('Remark') }}</dt><dd>{{ $issue->remark }}</dd>@endif
-@if($issue->department)<dt>{{ __('Department') }}</dt><dd>{{ $issue->department->name }}</dd>@endif
+@if($issue->department)<dt>{{ __('Department') }}</dt><dd>{{ $issue->departmentNames() }}</dd>@endif
 @if($issue->dispatch_status)<dt>{{ __('Dispatch') }}</dt><dd>{{ __('dispatch.'.$issue->dispatch_status) }}{{ $issue->vehicle ? ', '.$issue->vehicle->name : '' }}{{ $issue->driver ? ', '.$issue->driver->name : '' }}</dd>@endif
 <dt>{{ __('Issued by') }}</dt><dd>{{ $issue->issuedBy() }}, {{ $issue->created_at?->format('d-m-Y H:i') }}</dd>
 @if(! $approval && in_array($issue->status, ['submitted', 'rejected'], true))

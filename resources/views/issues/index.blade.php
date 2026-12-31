@@ -7,7 +7,7 @@
   <div class="vrbox"><label for="vr">{{ __('VR no.') }}</label><input id="vr" name="vr" value="{{ request('vr') }}" maxlength="30" autocomplete="off" placeholder="{{ \App\Services\Vouchers::series('out', now()->toDateString()) }}-15"></div>
   @include('partials.dates')
   @foreach(['destination' => [__('Destination'), $places], 'item' => [__('Item'), $items], 'person' => [__('Person'), $people]] as $n => [$l, $os])
-  <div><label for="f-{{ $n }}">{{ $l }}</label><select id="f-{{ $n }}" name="{{ $n }}" data-search><option value="">{{ __('All') }}</option>@foreach($os as $o)<option value="{{ $o->id }}" @selected(request($n) == $o->id)>{{ $o->name }}</option>@endforeach</select></div>@endforeach
+  <div><label for="f-{{ $n }}">{{ $l }}</label><select id="f-{{ $n }}" name="{{ $n }}" data-search><option value="">{{ __('All') }}</option>@foreach($os as $o)<option value="{{ $o->id }}" data-find="{{ $o->seek() }}" @selected(request($n) == $o->id)>{{ $o->name }}</option>@endforeach</select></div>@endforeach
   <button class="btn small">{{ __('Show') }}</button>
 </form>
 @include('partials.ranges')

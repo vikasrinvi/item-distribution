@@ -25,6 +25,27 @@ class Department extends Model
         return $this->belongsToMany(User::class);
     }
 
+    /**
+     * The department of one line: that of the entry when the item belongs to it, otherwise the item's own.
+     * One entry may hold goods of several departments.
+     */
+    public static function ofLine(): \Closure
+    {
+        $of = DB::table('department_item')->orderBy('department_id')->get()->groupBy('item_id')->map(fn ($r) => $r->pluck('department_id')->all())->all();
+
+        return fn ($item, $entry) => in_array($entry, $of[$item] ?? [$entry]) ? $entry : $of[$item][0];
+    }
+
+    /** Keeps the lines (l) of entries (d) that belong to these departments, by the same rule. */
+    public static function keepLines($q, array $ids): void
+    {
+        $first = DB::table('department_item')->selectRaw('item_id, min(department_id) as f')->groupBy('item_id')->get()->whereIn('f', $ids)->pluck('item_id');
+        $own = fn ($q) => $q->from('department_item as z')->whereColumn('z.department_id', 'd.department_id')->whereColumn('z.item_id', 'l.item_id');
+        $q->where(fn ($q) => $q
+            ->where(fn ($q) => $q->whereIn('d.department_id', $ids)->where(fn ($q) => $q->whereExists($own)->orWhereNotIn('l.item_id', DB::table('department_item')->select('item_id'))))
+            ->orWhere(fn ($q) => $q->whereNotExists($own)->whereIn('l.item_id', $first)));
+    }
+
     /** Gives a department to entries that have none, from the items on them. */
     public static function fillEntries(): void
     {

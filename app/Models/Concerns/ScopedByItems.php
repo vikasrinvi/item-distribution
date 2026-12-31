@@ -37,6 +37,15 @@ trait ScopedByItems
         return $this->belongsTo(Department::class);
     }
 
+    /** Every department with goods on this entry. */
+    public function departmentNames(): string
+    {
+        $of = Department::ofLine();
+        $ids = $this->lines->map(fn ($l) => $of($l->item_id, $this->department_id))->filter()->unique();
+
+        return Department::whereIn('id', $ids)->orderBy('id')->get()->pluck('name')->join(', ');
+    }
+
     /** The department is the one the first item belongs to; the user's own departments come first. */
     public static function departmentFor(array $lines, ?User $u): ?int
     {

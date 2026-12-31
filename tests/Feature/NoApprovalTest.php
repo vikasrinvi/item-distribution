@@ -57,20 +57,20 @@ class NoApprovalTest extends RegisterTestCase
     public function test_year_department_item_and_date_lead_to_the_stock_of_that_date(): void
     {
         $sari = $this->item()->id;
-        $dep = \App\Models\Department::where('name_en', 'Clothes')->value('id');
-        $extra = \App\Models\Department::where('name_en', 'Gifts and other goods')->first();
+        $dep = \App\Models\Department::where('name_en', 'Plain clothes')->value('id');
+        $extra = \App\Models\Department::where('name_en', 'Anand bag')->first();
         $extra->items()->attach($sari);
         \App\Models\FinancialYear::forDate('2023-05-01')->update(['closed_at' => now()]);
         $this->actingAs($this->manager);
         foreach (['/receipts/create', '/issues/create'] as $u) {
-            $this->get($u)->assertOk()->assertSeeInOrder(['1. Financial year', '2023-24', '2. Department', 'Clothes', '3. Items', 'Sari', '4. Date', '5. Quantity'])->assertSee('2023-24 (Closed)')->assertSee("data-of=\"$extra->id\" data-pick=\"$sari\"", false);
+            $this->get($u)->assertOk()->assertSeeInOrder(['1. Financial year', '2023-24', '2. Department', 'Plain clothes', '3. Items', 'Sari', '4. Date', '5. Quantity'])->assertSee('2023-24 (Closed)')->assertSee("data-of=\"$extra->id\" data-pick=\"$sari\"", false);
         }
         $in = ['type' => 'purchase', 'supplier_id' => \App\Models\Supplier::create(['name_en' => 'Mill'])->id, 'quantity' => [$sari => 50], 'year' => '2024-25'];
         $this->post('/receipts', $in + ['received_on' => '2025-04-01', 'department_id' => $extra->id])->assertSessionHasErrors('year');
         $this->post('/receipts', $in + ['received_on' => '2024-08-10', 'department_id' => $extra->id])->assertSessionHasNoErrors()->assertSessionHas('done');
         $this->out('2024-09-01', 20, ['year' => '2024-25', 'department_id' => $extra->id])->assertSessionHas('done');
         // A department without the item is not believed.
-        $this->out('2025-06-01', 5, ['year' => '2025-26', 'department_id' => \App\Models\Department::where('name_en', 'Blankets and medical')->value('id')])->assertSessionHas('done');
+        $this->out('2025-06-01', 5, ['year' => '2025-26', 'department_id' => \App\Models\Department::where('name_en', 'Mukesh items')->value('id')])->assertSessionHas('done');
         $this->assertSame([$extra->id, $extra->id, $dep], [\App\Models\Receipt::value('department_id'), ...Issue::orderBy('id')->pluck('department_id')->all()]);
 
         // The day itself, both years, the ledger and the value all follow.
@@ -100,7 +100,7 @@ class NoApprovalTest extends RegisterTestCase
         $this->out('2026-06-15', 30)->assertSessionHas('done');
         $this->out('2026-12-28', 101)->assertSessionHas('error', 'Only 100 Sari available.');
         $this->assertSame(100.0, $this->stock()->balance($id));
-        $clothes = $this->person('manager', ['Blankets and medical'], 'other');
+        $clothes = $this->person('manager', ['Mukesh items'], 'other');
         $this->assertArrayNotHasKey($id, $this->actingAs($clothes)->get('/stock/available?date=2026-12-28')->json());
         $this->actingAs($this->viewer)->get('/stock/available?date=2026-12-28')->assertForbidden();
     }

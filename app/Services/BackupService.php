@@ -143,6 +143,8 @@ class BackupService
                     Prices::fromYearRates();
                 }
                 Vouchers::fill();
+                // Backups up to version 3.1 have the earlier departments.
+                \App\Support\Tabs::apply();
             });
         } finally {
             Schema::enableForeignKeyConstraints();

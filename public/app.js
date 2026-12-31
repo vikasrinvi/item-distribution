@@ -6,24 +6,26 @@
 
   // Type-to-find list under a box. Options: { name, find }. Every typed word must occur, in any order.
   let openList = null;
+  const W = JSON.parse(document.body.dataset.words || '{}'), plain = s => s.toLowerCase().normalize('NFC');
   window.combo = function (input, options, onPick, fresh) {
     const close = () => { if (openList && openList.input === input) window.combo.close(); };
     const draw = all => {
-      const words = all ? [] : input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const hits = options().filter(o => words.every(w => (o.find || o.name.toLowerCase()).includes(w))).slice(0, 60), typed = input.value.trim().replace(/\s+/g, ' ');
+      const words = all ? [] : plain(input.value).split(/\s+/).filter(Boolean);
+      const hits = options().filter(o => words.every(w => plain(o.find || o.name).includes(w))).slice(0, 300), typed = input.value.trim().replace(/\s+/g, ' ');
       if (fresh && !all && typed && !options().some(o => o.name.toLowerCase() === typed.toLowerCase())) hits.push({ name: typed, label: fresh.replace(':name', typed) });
       window.combo.close();
-      if (!hits.length) return;
+      if (!hits.length && !words.length) return;
       const box = document.createElement('div'); box.className = 'found'; box.setAttribute('role', 'listbox');
       hits.forEach(o => {
         const d = document.createElement('div'); d.textContent = o.label || o.name; d.setAttribute('role', 'option');
         d.addEventListener('mousedown', e => { e.preventDefault(); pick(o); });
         box.append(d);
       });
+      if (!hits.length) { const d = document.createElement('div'); d.className = 'nothing'; d.textContent = W.none; d.addEventListener('mousedown', e => e.preventDefault()); box.append(d); }
       (input.closest('dialog') || document.body).append(box);
       openList = { input, box, hits, at: -1 };
       input.setAttribute('aria-expanded', 'true');
-      place(); if (words.length) move(0);
+      place(); if (words.length && hits.length) move(0);
     };
     const place = () => {
       const r = input.getBoundingClientRect(), b = openList.box, below = innerHeight - r.bottom;
@@ -43,8 +45,8 @@
     input.addEventListener('keydown', e => {
       const mine = openList && openList.input === input;
       if (e.key === 'Escape' && mine) { e.preventDefault(); close(); }
-      else if (e.key === 'ArrowDown' && (mine || e.altKey || !input.closest('.grid'))) { e.preventDefault(); if (mine) move(openList.at + 1); else draw(true); }
-      else if (e.key === 'ArrowUp' && mine) { e.preventDefault(); move(openList.at - 1); }
+      else if (e.key === 'ArrowDown' && (mine || e.altKey || !input.closest('.grid'))) { e.preventDefault(); if (!mine) draw(true); else if (openList.hits.length) move(openList.at + 1); }
+      else if (e.key === 'ArrowUp' && mine) { e.preventDefault(); if (openList.hits.length) move(openList.at - 1); }
       else if ((e.key === 'Enter' || e.key === 'Tab') && mine && openList.at >= 0) { if (e.key === 'Enter' && !input.closest('.grid')) e.preventDefault(); pick(openList.hits[openList.at]); }
     });
   };
@@ -53,17 +55,60 @@
   window.addEventListener('resize', () => window.combo.close());
 
   // Long lists become type-to-find boxes; the list itself stays underneath and is what gets sent
-  $$('select[data-search]').forEach(s => {
+  const spare = document.querySelector('[data-lines] tbody') && document.querySelector('[data-lines] tbody').lastElementChild.cloneNode(true);
+  const typing = root => $$('main select', document).filter(s => root.contains(s) && !s.typed && !s.multiple && !s.closest('.grid') && (s.matches('[data-search]') || s.options.length > 7)).forEach(s => {
+    s.typed = true;
     const i = document.createElement('input'), all = Array.from(s.options), blank = all.find(o => !o.value);
-    i.type = 'text'; i.id = s.id; s.removeAttribute('id'); s.hidden = true; i.placeholder = blank ? blank.textContent.trim() : '';
+    i.type = 'text'; if (s.id) { i.id = s.id; s.removeAttribute('id'); } if (s.getAttribute('aria-label')) i.setAttribute('aria-label', s.getAttribute('aria-label'));
+    i.className = 'typed'; s.hidden = true; i.placeholder = blank ? blank.textContent.trim() : W.find;
     if (s.required) { s.required = false; i.required = true; }
-    const seen = new Set(), opts = all.filter(o => o.value && !seen.has(o.value) && seen.add(o.value)).map(o => ({ name: o.textContent.trim(), find: (o.dataset.find || o.textContent).trim().toLowerCase(), value: o.value }));
+    const seen = new Set(), opts = all.filter(o => o.value && !seen.has(o.value) && seen.add(o.value)).map(o => ({ name: o.textContent.trim(), find: plain(o.textContent.trim() + ' ' + (o.dataset.find || '') + ' ' + (o.parentElement.label && !o.dataset.find ? o.parentElement.label : '')), value: o.value }));
+    const choice = blank ? [{ name: blank.textContent.trim(), find: plain(blank.textContent), value: '' }, ...opts] : opts;
     const sync = () => { const o = s.selectedOptions[0]; i.value = o && o.value ? o.textContent.trim() : ''; };
-    const set = v => { s.value = v; sync(); s.dispatchEvent(new Event('change', { bubbles: true })); };
-    window.combo(i, () => opts, o => set(o.value));
+    const set = v => { if (s.value === v) { sync(); return; } s.value = v; sync(); s.dispatchEvent(new Event('change', { bubbles: true })); };
+    window.combo(i, () => i.value.trim() ? opts : choice, o => set(o.value));
+    // What was chosen is marked, so typing replaces it
+    i.addEventListener('focus', () => { const had = i.value; setTimeout(() => { if (document.activeElement === i && i.value === had) i.select(); }, 0); });
     // Leaving the box with half a name keeps the earlier choice; an empty box means "all"
-    i.addEventListener('change', e => { e.stopPropagation(); const t = i.value.trim().toLowerCase(), o = opts.find(x => x.name.toLowerCase() === t); if (!t) set(''); else if (o) set(o.value); else sync(); });
+    i.addEventListener('change', e => { e.stopPropagation(); const t = i.value.trim().toLowerCase(), o = opts.find(x => x.name.toLowerCase() === t); if (!t && blank) set(''); else if (o) set(o.value); else sync(); });
+    // Nobody else's half-typed word may be sent or kept
+    i.addEventListener('blur', () => setTimeout(() => { if (i.value.trim() || !blank) sync(); }, 0));
     s.after(i); sync();
+  });
+  typing(document);
+
+  // A search box above long lists of ticks
+  $$('.tick, .pickmany > div, [data-pick-scope] > .choice').forEach(box => {
+    const rows = $$('label', box); if (rows.length < 8) return;
+    const i = document.createElement('input'), none = document.createElement('p'); i.type = 'search'; i.className = 'tickfind'; i.placeholder = W.find; i.setAttribute('aria-label', W.find); i.autocomplete = 'off';
+    none.className = 'hint'; none.textContent = W.none; none.hidden = true;
+    i.addEventListener('input', () => { const w = plain(i.value).split(/\s+/).filter(Boolean); let n = 0; rows.forEach(r => { r.hidden = !w.every(x => plain(r.textContent + ' ' + (r.dataset.find || '')).includes(x)); if (!r.hidden) n++; }); none.hidden = n > 0; });
+    i.addEventListener('change', e => e.stopPropagation());
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    const legend = box.querySelector('legend'); if (legend) legend.after(i); else box.prepend(i); box.append(none);
+  });
+
+  // Lists of entries are searched on the server, and still answer while typing
+  $$('form.filters').forEach(f => {
+    const box = f.querySelector('[data-live]'); if (!box || !window.fetch || !window.DOMParser) return;
+    const all = d => d.querySelectorAll('form.filters'), at = Array.from(all(document)).indexOf(f); let asked = 0, wait;
+    const ask = () => {
+      const n = ++asked, q = new URLSearchParams(); new FormData(f).forEach((v, k) => { if (v !== '' && k !== 'page') q.append(k, v); });
+      const per = new URLSearchParams(location.search).get('per'); if (per) q.set('per', per);
+      const url = location.pathname + (q.toString() ? '?' + q : '');
+      f.setAttribute('aria-busy', 'true');
+      fetch(url, { headers: { Accept: 'text/html' }, credentials: 'same-origin' }).then(r => r.ok && !r.redirected ? r.text() : Promise.reject()).then(t => {
+        if (n !== asked) return;
+        const d = new DOMParser().parseFromString(t, 'text/html'), g = all(d)[at]; if (!g) throw 0;
+        while (f.nextSibling) f.nextSibling.remove();
+        while (g.nextSibling) f.parentNode.append(document.adoptNode(g.nextSibling));
+        ['.head', '.tabs'].forEach(c => { const a = document.querySelector('main ' + c), b = d.querySelector('main ' + c); if (a && b) a.replaceWith(document.adoptNode(b)); });
+        history.replaceState(null, '', url); typing(f.parentNode);
+      }).catch(() => { if (n === asked) f.requestSubmit(); }).finally(() => { if (n === asked) f.removeAttribute('aria-busy'); });
+    };
+    box.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(ask, 300); });
+    f.addEventListener('change', e => { if (e.target.matches('select')) { clearTimeout(wait); wait = setTimeout(ask, 0); } });
+    f.addEventListener('submit', () => { clearTimeout(wait); asked++; });
   });
 
   // A year and typed dates exclude each other, so the last one chosen counts
@@ -116,7 +161,6 @@
   });
 
   // Tables that are on the page as a whole: search, a filter for each column, and sorting by the heading
-  const W = JSON.parse(document.body.dataset.words || '{}');
   $$('table[data-table]').forEach(t => {
     const mode = t.dataset.table, body = t.tBodies[0], head = t.tHead && mode !== 'search' ? t.tHead.rows[0] : null;
     if (!body) return;
@@ -227,7 +271,7 @@
   if (build) build.addEventListener('submit', () => $$('select,input', build).forEach(i => { if (!i.value) i.disabled = true; }));
 
   // Forms that ask once more before they go
-  $$('form[data-ask]').forEach(f => f.addEventListener('submit', e => { if (!confirm(f.dataset.ask)) e.preventDefault(); }));
+  document.addEventListener('submit', e => { if (e.target.matches('form[data-ask]') && !confirm(e.target.dataset.ask)) e.preventDefault(); });
 
   // Never send the same form twice
   document.addEventListener('submit', e => setTimeout(() => { if (!e.defaultPrevented) $$('button', e.target).forEach(b => { b.disabled = true; }); }, 0));
@@ -245,10 +289,10 @@
   // One more empty line when a saved entry is corrected
   const add = document.querySelector('[data-addline]');
   if (add) add.addEventListener('click', () => {
-    const body = document.querySelector('[data-lines] tbody'), last = body.lastElementChild, tr = last.cloneNode(true), n = body.rows.length;
+    const body = document.querySelector('[data-lines] tbody'), tr = spare.cloneNode(true), n = body.rows.length;
     $$('input,select', tr).forEach(i => { i.name = i.name.replace(/\[\d+\]/, '[' + n + ']'); i.value = ''; });
     tr.querySelector('b').textContent = add.dataset.new;
-    body.append(tr); tr.querySelector('select').focus();
+    body.append(tr); typing(tr); tr.querySelector('input.typed, select').focus();
   });
 
   // The browser may show month first, so the date is also written in words
@@ -326,6 +370,7 @@
       $$('[data-dep]', chooser).forEach(d => { d.hidden = d.dataset.dep !== dep; });
       chooser.querySelector('[data-items]').hidden = false;
       depBox.value = dep;
+      if (any && any.value) { any.value = ''; seek(); }
     };
     const setYear = y => {
       years.forEach(b => b.setAttribute('aria-pressed', b === y));
@@ -333,13 +378,27 @@
       // Never guess a day in another year; the person chooses it
       if (day.value && (day.value < day.min || day.value > day.max)) { day.value = ''; ['input', 'change'].forEach(e => day.dispatchEvent(new Event(e, { bubbles: true }))); }
     };
+    // One box finds an item in whichever department it is
+    const any = chooser.querySelector('[data-anyitem]'), shelf = chooser.querySelector('[data-items]'), nothing = chooser.querySelector('[data-noitem]');
+    const seek = () => {
+      const w = plain(any.value).split(/\s+/).filter(Boolean); let n = 0;
+      chips.forEach(c => { c.hidden = !w.every(x => plain(c.textContent + ' ' + c.dataset.find).includes(x)); if (!c.hidden) n++; });
+      $$('[data-dep]', shelf).forEach(d => {
+        d.hidden = w.length ? !$$('[data-pick]', d).some(c => !c.hidden) : d.dataset.dep !== depBox.value;
+        $$('.chips', d).forEach(k => { const no = !$$('[data-pick]', k).some(c => !c.hidden); k.hidden = no; k.previousElementSibling.hidden = no; });
+      });
+      shelf.hidden = !w.length && !depBox.value; nothing.hidden = n > 0;
+    };
+    any.addEventListener('input', seek);
+    any.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); const c = any.value.trim() && chips.find(c => !c.hidden && !c.closest('[data-dep]').hidden); if (c) { if (!rowOf(c).picked) c.click(); any.select(); } });
     years.forEach(b => b.addEventListener('click', () => setYear(b)));
     const now = years.find(b => !b.disabled && (day.value ? b.dataset.min <= day.value && day.value <= b.dataset.max : b.dataset.year === yearBox.value)) || years.find(b => !b.disabled);
     if (now) setYear(now);
     deps.forEach(b => b.addEventListener('click', () => open(b.dataset.cat)));
     rows.forEach(r => { r.picked = qty(r) > 0; });
     chips.forEach(c => c.addEventListener('click', () => {
-      const r = rowOf(c); r.picked = !r.picked;
+      const r = rowOf(c); if (!rows.some(x => x.picked)) { depBox.value = c.dataset.of; deps.forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === c.dataset.of)); }
+      r.picked = !r.picked;
       if (!r.picked) { $$('input', r).forEach(i => { i.value = ''; }); check(r); }
       show();
     }));
@@ -348,7 +407,7 @@
     show();
   }
 
-  const find = form.querySelector('[data-find]');
+  const find = form.querySelector('input[data-find]');
   if (find) find.addEventListener('input', () => {
     const s = find.value.trim().toLowerCase();
     rows.forEach(r => { r.hidden = !r.dataset.name.includes(s) && qty(r) === 0; });

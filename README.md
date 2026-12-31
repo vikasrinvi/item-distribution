@@ -29,7 +29,7 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 
 ## First steps
 
-1. **Master data > Departments**: check the three starting departments and which items belong to each.
+1. **Master data > Departments**: the departments are the tabs of the old Excel sheet (Plain clothes, Woolen clothes, Ganga Jal, Anand note book items, Tiles detail, Anand tee shirt, Mukesh items, Kambal, Anand bag), and each has the items of its tab. The categories are the same. Names and items can be changed.
 2. **Administration > Roles and permissions**: change the ready roles, or make your own.
 3. **Administration > Users**: give each person a role and at least one department. Workers get a 6-number PIN.
 4. **Import and export**: choose *Old distribution workbook*, pick the old Excel file, check the yellow rows, then import.
@@ -64,6 +64,7 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 - The box at the top finds a VR number, gate pass, bill or item. **Help** opens the guide in the language on the screen; its texts are in `resources/help`.
 - **Reports > Excel sheet report** shows the old workbook tab by tab and downloads all its sheets in one Excel file.
 - An entry with items of two departments is visible to both, but only someone with both departments (or the admin) can change, approve, dispatch or cancel it.
+- The update to 3.2 moves items, entries, people and saved reports to these departments once. Goods the sheet does not know keep their department unless their category is one of the tabs.
 - After an update from version 1, only the admin has departments. Everyone else sees no goods until the admin chooses their departments under **Users**.
 - A destination, person, supplier, vehicle, driver or category used by another department can only be changed by someone who sees every department.
 - Stock is kept once per item. Departments decide who sees it; they are not separate stores.

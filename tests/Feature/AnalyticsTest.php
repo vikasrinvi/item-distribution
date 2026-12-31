@@ -102,7 +102,7 @@ class AnalyticsTest extends RegisterTestCase
         $this->actingAs($this->admin)->get('/dashboard')->assertOk()->assertSee('What the figures say')->assertSee('Donation value')->assertSee('Mask');
         $this->get('/')->assertSee(route('dashboard'));
         $this->get('/dashboard?item='.$this->item()->id.'&fy=999&department=1')->assertOk();
-        $clothes = $this->person('manager', ['Clothes'], 'clothes');
+        $clothes = $this->person('manager', ['Plain clothes', 'Woolen clothes'], 'clothes');
         $this->actingAs($clothes)->get('/dashboard')->assertOk()->assertSee('Sari')->assertDontSee('Mask');
         $keeper = $this->person('store_keeper');
         $this->assertFalse($keeper->allows('values.view'));

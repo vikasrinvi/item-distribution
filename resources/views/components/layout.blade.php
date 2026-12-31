@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="{{ asset('app.css') }}?v={{ config('app.version') }}">
 <script src="{{ asset('app.js') }}?v={{ config('app.version') }}" defer></script>
 </head>
-<body class="{{ $u?->isWorker() ? 'worker' : '' }}" data-words="{{ json_encode(['search' => __('Search in this table'), 'filter' => __('Filter by column'), 'clear' => __('Clear'), 'all' => __('All'), 'count' => __(':n of :all rows'), 'none' => __('Nothing found. Try another word.'), 'sum' => __('Total of the rows shown'), 'whole' => __('Excel and PDF hold all rows.'), 'contains' => __('contains')]) }}">
+<body class="{{ $u?->isWorker() ? 'worker' : '' }}" data-words="{{ json_encode(['search' => __('Search in this table'), 'filter' => __('Filter by column'), 'clear' => __('Clear'), 'all' => __('All'), 'count' => __(':n of :all rows'), 'none' => __('Nothing found. Try another word.'), 'sum' => __('Total of the rows shown'), 'whole' => __('Excel and PDF hold all rows.'), 'contains' => __('contains'), 'find' => __('Type to find')]) }}">
 <header class="top"><div class="top-in">
   <a class="brand" href="{{ route('home') }}"><img src="{{ asset('favicon.svg') }}" alt="" width="30" height="30">{{ __('Sevarth') }}</a>
   @if($u && ! $u->must_change_password)<form class="find" action="{{ route('find') }}" role="search"><label for="q" class="sr">{{ __('Search') }}</label><input id="q" type="search" name="q" value="{{ request()->routeIs('find') ? request('q') : '' }}" maxlength="100" placeholder="{{ $office ? __('VR no., bill, gate pass or item') : __('VR no. or item') }}"><button class="btn small">{{ __('Search') }}</button></form>

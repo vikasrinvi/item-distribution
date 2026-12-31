@@ -17,7 +17,7 @@ use Tests\RegisterTestCase;
 
 class AccessTest extends RegisterTestCase
 {
-    /** One sari issue (Clothes) and one mask issue (Blankets and medical), both approved. */
+    /** One sari issue (Plain clothes) and one mask issue (Mukesh items), both approved. */
     private function twoDepartments(): array
     {
         $this->receive(100);
@@ -29,7 +29,7 @@ class AccessTest extends RegisterTestCase
     public function test_a_user_sees_only_the_goods_of_the_department(): void
     {
         [$sari, $mask] = $this->twoDepartments();
-        $u = $this->person('manager', ['Clothes'], 'clothes');
+        $u = $this->person('manager', ['Plain clothes', 'Woolen clothes'], 'clothes');
         $this->actingAs($u);
         $this->get('/stock')->assertSee('Sari')->assertDontSee('Mask');
         $this->get('/issues')->assertSee('Sari</td><td class="n">10<', false)->assertDontSee('<td>Mask', false);
@@ -64,7 +64,7 @@ class AccessTest extends RegisterTestCase
         $in = $this->receive(5, '2026-12-02', 'mask');
         $count = \App\Models\StockCorrection::create(['item_id' => $this->item('mask')->id, 'corrected_on' => '2026-12-28', 'system_quantity' => 1, 'counted_quantity' => 2, 'quantity' => 1, 'reason' => 'x', 'status' => 'submitted']);
         Role::named('manager')->grant([...Permissions::defaults('manager'), 'masters.rates']);
-        $u = $this->person('manager', ['Clothes'], 'clothes');
+        $u = $this->person('manager', ['Plain clothes', 'Woolen clothes'], 'clothes');
         $moves = fn () => [\App\Models\StockMovement::count(), \App\Models\ItemPrice::orderBy('id')->get(['item_id', 'rate', 'from_date', 'to_date'])->toArray(), Issue::orderBy('id')->get(['destination_id', 'status', 'dispatch_status'])->toArray()];
         $before = $moves();
         $this->actingAs($u);
@@ -138,7 +138,7 @@ class AccessTest extends RegisterTestCase
     public function test_items_can_be_narrowed_for_one_user(): void
     {
         $this->twoDepartments();
-        $u = $this->person('operator', ['Clothes'], 'narrow');
+        $u = $this->person('operator', ['Plain clothes', 'Woolen clothes'], 'narrow');
         $u->items()->sync([$this->item('sari')->id, $this->item('mask')->id]);
         $this->assertSame([$this->item('sari')->id], $u->fresh()->itemIds());
         $this->actingAs($u->fresh())->get('/issues/create')->assertSee('Sari')->assertDontSee('Pant &amp; shirt', false)->assertDontSee('Mask');
@@ -158,7 +158,7 @@ class AccessTest extends RegisterTestCase
         $this->receive(50);
         $this->receive(50, '2026-12-01', 'mask');
         $i = $this->stock()->saveIssue(null, ['issued_on' => '2026-12-05', 'destination_id' => $this->place()->id], [['item_id' => $this->item('sari')->id, 'quantity' => 1], ['item_id' => $this->item('mask')->id, 'quantity' => 1]], true);
-        $this->actingAs($this->person('manager', ['Clothes'], 'half'))->get("/issues/$i->id")->assertOk()->assertDontSee('Approve and give');
+        $this->actingAs($this->person('manager', ['Plain clothes', 'Woolen clothes'], 'half'))->get("/issues/$i->id")->assertOk()->assertDontSee('Approve and give');
         $this->post("/issues/$i->id/approve")->assertForbidden();
         $this->actingAs($this->manager)->post("/issues/$i->id/approve")->assertSessionHas('done');
     }
@@ -200,13 +200,13 @@ class AccessTest extends RegisterTestCase
     {
         $lead = Role::create(['name_en' => 'Team lead']);
         $lead->grant(['users.manage', 'roles.manage', 'stock.view', 'receipts.create', 'issues.create']);
-        $u = $this->person('manager', ['Clothes'], 'lead');
+        $u = $this->person('manager', ['Plain clothes', 'Woolen clothes'], 'lead');
         $u->update(['role_id' => $lead->id]);
         $this->actingAs($u->fresh());
         $d = fn ($n) => Department::where('name_en', $n)->value('id');
-        $new = ['name' => 'N', 'username' => 'new', 'locale' => 'hi', 'is_active' => 1, 'password' => '123456', 'role_id' => Role::named('operator')->id, 'departments' => [$d('Clothes')]];
+        $new = ['name' => 'N', 'username' => 'new', 'locale' => 'hi', 'is_active' => 1, 'password' => '123456', 'role_id' => Role::named('operator')->id, 'departments' => [$d('Plain clothes')]];
         $this->post('/users', ['role_id' => Role::named('admin')->id, 'password' => 'long-secret'] + $new)->assertSessionHasErrors('role_id');
-        $this->post('/users', ['departments' => [$d('Blankets and medical')]] + $new)->assertSessionHasErrors();
+        $this->post('/users', ['departments' => [$d('Mukesh items')]] + $new)->assertSessionHasErrors();
         $this->post('/users', $new)->assertSessionHasNoErrors();
         $this->get('/users/'.$this->admin->id.'/edit')->assertForbidden();
         $this->put('/users/'.$this->manager->id, $new)->assertForbidden();
@@ -350,7 +350,7 @@ class AccessTest extends RegisterTestCase
         }
         $this->get('/reports/sheet')->assertSeeInOrder(['TOTAL', '100', 'BALANCE', '90'])->assertSee('Sent to Lalitpur');
         $this->get('/reports/sheet?sheet=999')->assertOk();
-        $this->actingAs($this->person('manager', ['Clothes'], 'clothes'));
+        $this->actingAs($this->person('manager', ['Plain clothes', 'Woolen clothes'], 'clothes'));
         $this->get('/reports/sheet?sheet=7')->assertOk()->assertDontSee('LALITPUR');
         $this->actingAs($this->worker)->get('/reports/sheet')->assertForbidden();
         Role::named('viewer')->grant(['reports.view']);

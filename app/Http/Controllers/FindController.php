@@ -31,8 +31,8 @@ class FindController extends Controller
         $gate = $n && strlen($q) < 10 && $me->allows('issues.view') ? Issue::visibleTo($me)->with('lines.item', 'destination')->where('gate_pass_no', $n)->get() : collect();
         $text = $q !== '';
         $bills = $text && $me->allows('receipts.view') ? Receipt::visibleTo($me)->with('lines.item', 'supplier', 'destination')->where('invoice_no', 'like', '%'.addcslashes($q, '%_\\').'%')->orderByDesc('received_on')->limit(self::MOST)->get() : collect();
-        $words = preg_split('/\s+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY);
-        $items = $text && ! ctype_digit($q) ? Item::with('category')->visibleTo($me)->get()->filter(fn ($i) => collect($words)->every(fn ($w) => str_contains(mb_strtolower($i->name_en.' '.$i->name_hi), $w)))->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order])->take(self::MOST) : collect();
+        $words = preg_split('/\s+/u', \App\Support\Search::fold($q), -1, PREG_SPLIT_NO_EMPTY);
+        $items = $text && ! ctype_digit($q) ? Item::with('category')->visibleTo($me)->get()->filter(fn ($i) => collect($words)->every(fn ($w) => str_contains(\App\Support\Search::fold($i->seek()), $w)))->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order])->take(self::MOST) : collect();
 
         // One clear answer opens straight away.
         if ($vr->count() === 1 && $gate->isEmpty() && $bills->isEmpty()) {

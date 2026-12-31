@@ -4,8 +4,8 @@
 <div class="dash-top">
 <form class="filters">
   <div><label for="fy">{{ __('Financial year') }}</label><select id="fy" name="fy" data-auto-submit>@foreach($years as $y)<option value="{{ $y->id }}" @selected($y->id === $fy->id)>{{ $y->name }}</option>@endforeach</select></div>
-  <div><label for="dep">{{ __('Department') }}</label><select id="dep" name="department" data-auto-submit><option value="">{{ __('All') }}</option>@foreach($departments as $d)<option value="{{ $d->id }}" @selected(request('department') == $d->id)>{{ $d->name }}</option>@endforeach</select></div>
-  <div><label for="it">{{ __('Item') }}</label><select id="it" name="item" data-auto-submit><option value="">{{ __('All') }}</option>@foreach($items as $i)<option value="{{ $i->id }}" @selected($item?->id === $i->id)>{{ $i->name }}</option>@endforeach</select></div>
+  <div><label for="dep">{{ __('Department') }}</label><select id="dep" name="department" data-auto-submit><option value="">{{ __('All') }}</option>@foreach($departments as $d)<option value="{{ $d->id }}" data-find="{{ $d->seek() }}" @selected(request('department') == $d->id)>{{ $d->name }}</option>@endforeach</select></div>
+  <div><label for="it">{{ __('Item') }}</label><select id="it" name="item" data-auto-submit><option value="">{{ __('All') }}</option>@foreach($items as $i)<option value="{{ $i->id }}" data-find="{{ $i->seek() }}" @selected($item?->id === $i->id)>{{ $i->name }}</option>@endforeach</select></div>
   <noscript><button class="btn small">{{ __('Show') }}</button></noscript>
 </form>
 @include('partials.ask')

@@ -4,7 +4,7 @@
 <form class="filters"><input type="hidden" name="kind" value="{{ $kind }}">
 @include('partials.search')
 @include('partials.dates')
-<div><label for="i">{{ __('Item') }}</label><select id="i" name="item" data-search><option value="">{{ __('All') }}</option>@foreach($items as $i)<option value="{{ $i->id }}" @selected(request('item') == $i->id)>{{ $i->name }}</option>@endforeach</select></div>
+<div><label for="i">{{ __('Item') }}</label><select id="i" name="item" data-search><option value="">{{ __('All') }}</option>@foreach($items as $i)<option value="{{ $i->id }}" data-find="{{ $i->seek() }}" @selected(request('item') == $i->id)>{{ $i->name }}</option>@endforeach</select></div>
 <div><label for="u">{{ __('User') }}</label><select id="u" name="user"><option value="">{{ __('All') }}</option>@foreach($users as $u)<option value="{{ $u->id }}" @selected(request('user') == $u->id)>{{ $u->name }}</option>@endforeach</select></div><button class="btn small">{{ __('Show') }}</button></form>
 @include('partials.ranges')
 <div class="scroll">@if(! $rows)<p class="empty">{{ __('No changes in this period.') }}</p>

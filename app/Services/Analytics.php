@@ -52,7 +52,7 @@ class Analytics
         $this->unknown = Destination::where('name_en', 'Not recorded')->value('id');
         $prices = new Prices;
         $q = DB::table('issue_lines as l')->join('issues as d', 'd.id', '=', 'l.issue_id')->where('d.status', 'approved')
-            ->when($ids !== null, fn ($q) => $q->whereIn('l.item_id', $ids))->when($item, fn ($q, $v) => $q->where('l.item_id', $v))->when($department, fn ($q, $v) => $q->where('d.department_id', $v))
+            ->when($ids !== null, fn ($q) => $q->whereIn('l.item_id', $ids))->when($item, fn ($q, $v) => $q->where('l.item_id', $v))->when($department, fn ($q, $v) => \App\Models\Department::keepLines($q, [$v]))
             ->orderBy('d.issued_on')->orderBy('l.id')->get(['d.issued_on', 'l.item_id', 'd.destination_id', 'l.issue_id', 'l.quantity', 'l.vr_no', 'd.requested_by', 'd.received_by']);
         foreach ($q as $r) {
             $day = substr($r->issued_on, 0, 10);
