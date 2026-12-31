@@ -7,6 +7,7 @@ use App\Models\Destination;
 use App\Models\Issue;
 use App\Models\Item;
 use App\Models\Person;
+use App\Models\Photo;
 use App\Models\Setting;
 use App\Services\Exporter;
 use App\Services\Vouchers;
@@ -23,12 +24,13 @@ class IssueController extends Controller
 
     public function index(Request $request, Exporter $exporter)
     {
-        $f = $request->validate(['text' => 'nullable|string|max:100', 'per' => 'nullable|integer', 'vr' => 'nullable|string|max:30', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'item' => 'nullable|integer', 'destination' => 'nullable|integer', 'person' => 'nullable|integer',
+        $f = $request->validate(['text' => 'nullable|string|max:100', 'per' => 'nullable|integer', 'vr' => 'nullable|string|max:30', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'item' => 'nullable|integer', 'destination' => 'nullable|integer', 'person' => 'nullable|integer', 'direct' => 'nullable|boolean',
             'status' => ['nullable', Rule::in(Issue::STATUSES)], 'format' => 'nullable|string']);
         $ids = $request->user()->itemIds();
         $q = Issue::visibleTo($request->user())->with(['lines' => fn ($l) => $l->when($ids !== null, fn ($l) => $l->whereIn('item_id', $ids))->with('item'), 'destination', 'requester', 'receiver', 'creator', 'approver'])
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))
             ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
+            ->when($f['direct'] ?? null, fn ($q) => $q->whereNotNull('receipt_id'))
             ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))->when($f['destination'] ?? null, fn ($q, $v) => $q->where('destination_id', $v))
             ->when($f['person'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('requested_by', $v)->orWhere('received_by', $v)))
             ->when($f['item'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('item_id', $v)))
@@ -48,7 +50,7 @@ class IssueController extends Controller
         }
 
         return view('issues.index', ['issues' => $q->paginate(Search::perPage(30))->withQueryString(), 'items' => Item::visibleTo($request->user())->orderBy('category_id')->orderBy('sort_order')->get(), 'places' => Destination::all()->sortBy('name'),
-            'people' => Person::all()->sortBy('name'), 'counts' => Issue::visibleTo($request->user())->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))->groupBy('status')->selectRaw('status, COUNT(*) n')->pluck('n', 'status')]);
+            'people' => Person::all()->sortBy('name'), 'counts' => Issue::visibleTo($request->user())->when($f['direct'] ?? null, fn ($q) => $q->whereNotNull('receipt_id'))->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))->groupBy('status')->selectRaw('status, COUNT(*) n')->pluck('n', 'status')]);
     }
 
     public function create()
@@ -84,6 +86,7 @@ class IssueController extends Controller
     private function save(Request $request, ?Issue $issue, StockService $stock)
     {
         $data = $request->validate(['issued_on' => 'required|date|before_or_equal:today|after:2000-01-01'] + self::RULES);
+        Photo::check($request);
         $lines = $this->lines($request);
         $data += $this->chosen($request, $data['issued_on'], $lines);
         $user = $request->user();
@@ -92,6 +95,7 @@ class IssueController extends Controller
         if (! Setting::approval() && $do !== 'draft') {
             // No second person looks at it: the goods leave the stock at once.
             $issue = DB::transaction(fn () => $stock->approveIssue($stock->saveIssue($issue, $data, $lines, true), null), 10);
+            Photo::keep($request, $issue);
             $done = __('Saved. Stock is updated. Gate pass number :no.', ['no' => $issue->gate_pass_no]);
 
             return $user->isWorker() || ! $user->can('issues.view') ? redirect()->route('mine')->with('done', $done) : redirect()->route('issues.show', $issue)->with('done', $done);
@@ -99,10 +103,12 @@ class IssueController extends Controller
         if ($do === 'approve') {
             abort_unless($user->can('issues.approve'), 403);
             $issue = DB::transaction(fn () => $stock->approveIssue($stock->saveIssue($issue, $data, $lines, true), $user->id));
+            Photo::keep($request, $issue);
 
             return redirect()->route('issues.show', $issue)->with('done', __('Approved. Gate pass number :no.', ['no' => $issue->gate_pass_no]));
         }
         $issue = $stock->saveIssue($issue, $data, $lines, $do !== 'draft');
+        Photo::keep($request, $issue);
         $msg = $do === 'draft' ? __('Draft saved.') : __('Saved. The manager will approve it.');
 
         return $user->isWorker() || ! $user->can('issues.view') ? redirect()->route('mine')->with('done', $msg) : redirect()->route('issues.show', $issue)->with('done', $msg);
@@ -144,7 +150,7 @@ class IssueController extends Controller
     {
         $this->mayOpen($request, $issue);
 
-        return view('issues.show', ['issue' => $issue->load('lines.item', 'destination', 'requester', 'receiver', 'creator', 'approver', 'canceller', 'department', 'vehicle', 'driver'), 'whole' => $issue->whollyWithin($request->user()), 'balances' => $stock->balances()]);
+        return view('issues.show', ['issue' => $issue->load('lines.item', 'destination', 'requester', 'receiver', 'creator', 'approver', 'canceller', 'department', 'vehicle', 'driver', 'source'), 'whole' => $issue->whollyWithin($request->user()), 'balances' => $stock->balances()]);
     }
 
     public function approve(Request $request, Issue $issue, StockService $stock)

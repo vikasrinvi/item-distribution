@@ -3,6 +3,8 @@
  "action.created": "Added",
  "action.imported": "Imported",
  "action.merged": "Joined names",
+ "action.photo_added": "Added a photo",
+ "action.photo_removed": "Removed a photo",
  "action.settings_changed": "Changed settings",
  "action.signed_in": "Signed in",
  "action.updated": "Changed",

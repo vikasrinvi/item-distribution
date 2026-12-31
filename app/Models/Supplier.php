@@ -10,6 +10,8 @@ class Supplier extends Model
 {
     use HasLocalName, LogsActivity;
 
+    use Concerns\HasPhotos;
+
     protected $table = 'suppliers';
 
     protected $fillable = ['name_en', 'name_hi', 'contact', 'is_active'];

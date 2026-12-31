@@ -12,7 +12,7 @@ use ZipArchive;
 class BackupService
 {
     /** Parents come before children, so a restore can insert in this order. */
-    private const TABLES = ['roles', 'role_permissions', 'users', 'settings', 'item_categories', 'items', 'financial_years', 'item_rates', 'item_prices', 'item_price_logs', 'suppliers', 'destinations', 'people', 'departments', 'department_item', 'department_user', 'item_user', 'vehicles', 'drivers', 'saved_reports', 'receipts', 'receipt_lines', 'issues', 'issue_lines', 'stock_corrections', 'stock_movements', 'import_batches', 'import_rows', 'activity_log'];
+    private const TABLES = ['roles', 'role_permissions', 'users', 'settings', 'item_categories', 'items', 'financial_years', 'item_rates', 'item_prices', 'item_price_logs', 'suppliers', 'destinations', 'people', 'departments', 'department_item', 'department_user', 'item_user', 'vehicles', 'drivers', 'saved_reports', 'receipts', 'receipt_lines', 'issues', 'issue_lines', 'stock_corrections', 'stock_movements', 'import_batches', 'import_rows', 'activity_log', 'photos'];
 
     private const KEEP_DAYS = 30;
 
@@ -117,6 +117,9 @@ class BackupService
                     DB::table('item_price_logs')->delete();
                     DB::table('item_prices')->delete();
                 }
+                if (! in_array('photos', $tables, true)) {
+                    DB::table('photos')->delete();
+                }
                 foreach (array_reverse($tables) as $table) {
                     DB::table($table)->delete();
                 }
@@ -143,6 +146,8 @@ class BackupService
                     Prices::fromYearRates();
                 }
                 Vouchers::fill();
+                // Up to version 3.2 an entry had one file.
+                \App\Models\Photo::fromAttachments();
                 // Backups up to version 3.1 have the earlier departments.
                 \App\Support\Tabs::apply();
             });

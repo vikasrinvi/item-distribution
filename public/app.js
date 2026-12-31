@@ -4,6 +4,8 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const fmt = n => { const [i, d] = String(Math.round(n * 100) / 100).split('.'); return (i.length > 3 ? i.slice(0, -3).replace(/\B(?=(\d\d)+$)/g, ',') + ',' + i.slice(-3) : i) + (d ? '.' + d : ''); };
 
+  window.fmtNumber = fmt;
+
   // Type-to-find list under a box. Options: { name, find }. Every typed word must occur, in any order.
   let openList = null;
   const W = JSON.parse(document.body.dataset.words || '{}'), plain = s => s.toLowerCase().normalize('NFC');
@@ -17,7 +19,12 @@
       if (!hits.length && !words.length) return;
       const box = document.createElement('div'); box.className = 'found'; box.setAttribute('role', 'listbox');
       hits.forEach(o => {
-        const d = document.createElement('div'); d.textContent = o.label || o.name; d.setAttribute('role', 'option');
+        const d = document.createElement('div'); d.setAttribute('role', 'option');
+        if (o.side !== undefined || o.photo) {
+          d.className = 'rich'; if (o.photo) { const g = document.createElement('img'); g.src = o.photo; g.alt = ''; g.loading = 'lazy'; d.append(g); }
+          const n = document.createElement('span'); n.textContent = o.name; if (o.sub) { const s = document.createElement('small'); s.textContent = o.sub; n.append(s); } d.append(n);
+          if (o.side) { const s = document.createElement('em'); s.textContent = o.side; d.append(s); }
+        } else d.textContent = o.label || o.name;
         d.addEventListener('mousedown', e => { e.preventDefault(); pick(o); });
         box.append(d);
       });
@@ -45,18 +52,56 @@
     input.addEventListener('keydown', e => {
       const mine = openList && openList.input === input;
       if (e.key === 'Escape' && mine) { e.preventDefault(); close(); }
-      else if (e.key === 'ArrowDown' && (mine || e.altKey || !input.closest('.grid'))) { e.preventDefault(); if (!mine) draw(true); else if (openList.hits.length) move(openList.at + 1); }
+      else if (e.key === 'ArrowDown' && (mine || e.altKey || !input.closest('.bulktable'))) { e.preventDefault(); if (!mine) draw(true); else if (openList.hits.length) move(openList.at + 1); }
       else if (e.key === 'ArrowUp' && mine) { e.preventDefault(); if (openList.hits.length) move(openList.at - 1); }
-      else if ((e.key === 'Enter' || e.key === 'Tab') && mine && openList.at >= 0) { if (e.key === 'Enter' && !input.closest('.grid')) e.preventDefault(); pick(openList.hits[openList.at]); }
+      else if ((e.key === 'Enter' || e.key === 'Tab') && mine && openList.at >= 0) { if (e.key === 'Enter' && !input.closest('.bulktable')) e.preventDefault(); pick(openList.hits[openList.at]); }
     });
   };
   window.combo.close = () => { if (openList) { openList.box.remove(); openList.input.setAttribute('aria-expanded', 'false'); openList = null; } };
   document.addEventListener('scroll', e => { if (openList && !openList.box.contains(e.target)) window.combo.close(); }, true);
   window.addEventListener('resize', () => window.combo.close());
 
+  // Photo boxes: preview, taking one out again, dropping files, and smaller pictures so that sending is quick
+  const smaller = file => new Promise(done => {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 600000) return done(file);
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); done(file); };
+    img.onload = () => {
+      const k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => done(b && b.size < file.size ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', 0.84);
+    };
+    img.src = url;
+  });
+  const photos = root => $$('[data-photos]', root).forEach(box => {
+    if (box.ready || !window.DataTransfer) return; box.ready = true;
+    const input = box.querySelector('input[type=file]'), shots = box.querySelector('[data-shots]'), form = box.closest('form'), save = form.querySelector('[data-photosave]'); let files = [], busy = Promise.resolve();
+    const put = () => { const t = new DataTransfer(); files.forEach(f => t.items.add(f)); input.files = t.files; if (save) save.hidden = !files.length; };
+    const draw = () => {
+      shots.replaceChildren(...files.map((f, n) => {
+        const fig = document.createElement('figure'), b = document.createElement('button');
+        if (f.type.startsWith('image/')) { const g = document.createElement('img'); g.alt = f.name; g.src = URL.createObjectURL(f); g.onload = () => URL.revokeObjectURL(g.src); fig.append(g); } else { const p = document.createElement('span'); p.className = 'pdf'; p.textContent = 'PDF'; fig.append(p); }
+        b.type = 'button'; b.className = 'off'; b.textContent = '×'; b.setAttribute('aria-label', box.dataset.remove + ' ' + f.name); b.addEventListener('click', () => { files.splice(n, 1); put(); draw(); });
+        fig.append(b); return fig;
+      }));
+    };
+    const take = list => { const add = Array.from(list).filter(f => /^image\/(jpeg|png|webp)$|^application\/pdf$/.test(f.type)); busy = busy.then(() => Promise.all(add.map(smaller))).then(more => { files = [...files, ...more].slice(0, +box.dataset.most); put(); draw(); }); };
+    input.addEventListener('change', e => { e.stopPropagation(); const l = Array.from(input.files); put(); take(l); });
+    ['dragover', 'dragenter'].forEach(n => box.addEventListener(n, e => { e.preventDefault(); box.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(n => box.addEventListener(n, e => { e.preventDefault(); box.classList.remove('over'); }));
+    box.addEventListener('drop', e => take(e.dataTransfer.files));
+  });
+  photos(document);
+  // A saved photo opens large on the same page
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('[data-zoom]'); if (!a || e.ctrlKey || e.metaKey || !window.HTMLDialogElement) return;
+    e.preventDefault(); const d = document.createElement('dialog'), g = document.createElement('img'); d.className = 'zoom'; g.src = a.href; g.alt = ''; d.append(g);
+    d.addEventListener('click', () => d.close()); d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+  });
+
   // Long lists become type-to-find boxes; the list itself stays underneath and is what gets sent
   const spare = document.querySelector('[data-lines] tbody') && document.querySelector('[data-lines] tbody').lastElementChild.cloneNode(true);
-  const typing = root => $$('main select', document).filter(s => root.contains(s) && !s.typed && !s.multiple && !s.closest('.grid') && (s.matches('[data-search]') || s.options.length > 7)).forEach(s => {
+  const typing = root => $$('main select', document).filter(s => root.contains(s) && !s.typed && !s.multiple && (s.matches('[data-search]') || s.options.length > 7)).forEach(s => {
     s.typed = true;
     const i = document.createElement('input'), all = Array.from(s.options), blank = all.find(o => !o.value);
     i.type = 'text'; if (s.id) { i.id = s.id; s.removeAttribute('id'); } if (s.getAttribute('aria-label')) i.setAttribute('aria-label', s.getAttribute('aria-label'));
@@ -103,7 +148,7 @@
         while (f.nextSibling) f.nextSibling.remove();
         while (g.nextSibling) f.parentNode.append(document.adoptNode(g.nextSibling));
         ['.head', '.tabs'].forEach(c => { const a = document.querySelector('main ' + c), b = d.querySelector('main ' + c); if (a && b) a.replaceWith(document.adoptNode(b)); });
-        history.replaceState(null, '', url); typing(f.parentNode);
+        history.replaceState(null, '', url); typing(f.parentNode); photos(f.parentNode);
       }).catch(() => { if (n === asked) f.requestSubmit(); }).finally(() => { if (n === asked) f.removeAttribute('aria-busy'); });
     };
     box.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(ask, 300); });

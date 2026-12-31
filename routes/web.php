@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BuilderController;
+use App\Http\Controllers\BulkController;
 use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\MasterController;
+use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PriceController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
@@ -39,16 +41,23 @@ Route::middleware(['auth', 'ready', 'daily.backup'])->group(function () {
     Route::get('help', HelpController::class)->name('help');
     Route::get('my-entries', [HomeController::class, 'mine'])->name('mine');
 
+    // Donation: many items in one table. Each kind checks its own permissions.
+    Route::get('bulk/{kind}', [BulkController::class, 'show'])->name('bulk.show')->whereIn('kind', array_keys(BulkController::KINDS));
+    Route::post('bulk/{kind}', [BulkController::class, 'store'])->name('bulk.store')->whereIn('kind', array_keys(BulkController::KINDS));
+    Route::redirect('receipts/grid', '/bulk/add');
+
+    // Photos of entries and of names in the lists; the owner decides who may see and change them
+    Route::get('photos/{photo}', [PhotoController::class, 'show'])->name('photos.show')->whereNumber('photo');
+    Route::post('photos/{type}/{id}', [PhotoController::class, 'store'])->name('photos.store')->whereNumber('id');
+    Route::delete('photos/{photo}', [PhotoController::class, 'destroy'])->name('photos.destroy')->whereNumber('photo');
+
     // Transactions
     Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index')->middleware('can:receipts.view');
     Route::get('receipts/create', [ReceiptController::class, 'create'])->name('receipts.create')->middleware('can:receipts.create');
     Route::post('receipts', [ReceiptController::class, 'store'])->name('receipts.store')->middleware('can:receipts.create');
-    Route::get('receipts/grid', [ReceiptController::class, 'grid'])->name('receipts.grid')->middleware('can:receipts.create');
-    Route::post('receipts/grid', [ReceiptController::class, 'storeGrid'])->name('receipts.grid.store')->middleware('can:receipts.create');
     Route::get('receipts/{receipt}/edit', [ReceiptController::class, 'edit'])->name('receipts.edit')->whereNumber('receipt')->middleware('can:receipts.cancel');
     Route::put('receipts/{receipt}', [ReceiptController::class, 'update'])->name('receipts.update')->whereNumber('receipt')->middleware('can:receipts.cancel');
     Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->name('receipts.show')->whereNumber('receipt');
-    Route::get('receipts/{receipt}/file', [ReceiptController::class, 'file'])->name('receipts.file');
     Route::post('receipts/{receipt}/cancel', [ReceiptController::class, 'cancel'])->name('receipts.cancel')->middleware('can:receipts.cancel');
 
     Route::get('issues', [IssueController::class, 'index'])->name('issues.index')->middleware('can:issues.view');

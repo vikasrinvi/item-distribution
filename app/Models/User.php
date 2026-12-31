@@ -10,6 +10,8 @@ class User extends Authenticatable
 {
     use LogsActivity;
 
+    use Concerns\HasPhotos;
+
     protected $fillable = ['name', 'username', 'mobile', 'role_id', 'password', 'locale', 'must_change_password', 'is_active'];
 
     protected $attributes = ['locale' => 'hi', 'is_active' => true, 'must_change_password' => false];

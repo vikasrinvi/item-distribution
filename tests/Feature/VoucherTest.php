@@ -20,7 +20,7 @@ class VoucherTest extends RegisterTestCase
 
     private function grid(array $rows, array $more = [])
     {
-        return $this->post('/receipts/grid', ['rows' => json_encode($rows)] + $more);
+        return $this->post('/bulk/add', ['rows' => json_encode($rows)] + $more);
     }
 
     public function test_number_tells_kind_year_month_and_serial(): void
@@ -75,10 +75,11 @@ class VoucherTest extends RegisterTestCase
     public function test_grid_saves_rows_as_bills_or_nothing_at_all(): void
     {
         $this->actingAs($this->manager);
-        $this->get('/receipts/grid')->assertOk()->assertSee('griddata');
+        $this->get('/receipts/grid')->assertRedirect('/bulk/add');
+        $this->get('/bulk/add')->assertOk()->assertSee('bulkdata');
         $this->grid([])->assertSessionHas('error');
         $bad = [$this->row(), $this->row(['bill_date' => '31-31']), $this->row(['party' => '']), $this->row(['item' => 'Umbrella']), $this->row(['quantity' => '']), $this->row(['quantity' => '2.5']), $this->row(['date' => '2026-12-29']), $this->row(['quantity' => '-4'])];
-        $this->grid($bad)->assertRedirect('/receipts/grid')->assertSessionHas('grid_wrong', fn ($w) => array_map(fn ($x) => array_keys($x), $w) === [1 => ['bill_date'], 2 => ['party'], 3 => ['item'], 4 => ['quantity'], 5 => ['quantity'], 6 => ['date'], 7 => ['quantity']]);
+        $this->grid($bad)->assertRedirect('/bulk/add')->assertSessionHas('bulk_wrong', fn ($w) => array_map(fn ($x) => array_keys($x), $w) === [1 => ['bill_date'], 2 => ['party'], 3 => ['item'], 4 => ['quantity'], 5 => ['quantity'], 6 => ['date'], 7 => ['quantity']]);
         $this->assertSame([0, 0], [Receipt::count(), Supplier::where('name_en', 'Panipat Mills')->count()]);
         $this->followingRedirects()->grid($bad)->assertOk()->assertSee('Umbrella')->assertSee('This item is not in your list.');
 
@@ -90,7 +91,7 @@ class VoucherTest extends RegisterTestCase
         $this->assertSame([13.0, 10.0, 120.0], [$this->stock()->balance($this->item()->id), $this->stock()->balance($this->item('mask')->id), (float) ReceiptLine::where('vr_no', 'GR2612-4')->value('quantity')]);
         $this->assertSame(13, (int) app(SheetExporter::class)->build($this->admin)->getSheetByName('plain clothes')->getCell('D3')->getValue());
 
-        $this->grid([$this->row()])->assertSessionHas('grid_repeat');
+        $this->grid([$this->row()])->assertSessionHas('bulk_repeat');
         $this->grid([$this->row()], ['same_invoice' => 1])->assertSessionHas('done');
         $this->get('/receipts')->assertOk()->assertSee('Panipat Mills')->assertSee('torn box')->assertSee('20-12-2026');
     }
@@ -98,14 +99,14 @@ class VoucherTest extends RegisterTestCase
     public function test_grid_respects_departments_and_the_party_list(): void
     {
         $this->actingAs($this->person('store_keeper', ['Plain clothes', 'Woolen clothes'], 'keeper'));
-        $this->grid([$this->row(['item' => 'Mask'])])->assertSessionHas('grid_wrong', fn ($w) => array_keys($w[0]) === ['item', 'party']);
+        $this->grid([$this->row(['item' => 'Mask'])])->assertSessionHas('bulk_wrong', fn ($w) => array_keys($w[0]) === ['item', 'party']);
         Supplier::create(['name_en' => 'Panipat Mills']);
         $this->grid([$this->row()])->assertSessionHas('done');
         $this->post('/receipts', ['received_on' => '2026-12-28', 'type' => 'purchase', 'new_party' => 'X', 'invoice_no' => '1', 'bill_date' => '2026-12-28', 'quantity' => [$this->item()->id => 1]])->assertSessionHasErrors(['supplier_id', 'new_party']);
         $this->put('/receipts/'.Receipt::first()->id, ['received_on' => '2026-12-28', 'supplier_id' => 1])->assertForbidden();
-        $this->actingAs($this->viewer)->get('/receipts/grid')->assertForbidden();
+        $this->actingAs($this->viewer)->get('/bulk/add')->assertForbidden();
         $this->grid([$this->row()])->assertForbidden();
-        $this->actingAs($this->worker)->get('/receipts/grid')->assertOk();
+        $this->actingAs($this->worker)->get('/bulk/add')->assertOk();
     }
 
     public function test_a_missing_party_can_be_completed_without_touching_stock(): void

@@ -25,14 +25,14 @@ class LogText
         'reason' => 'Reason', 'cancel_reason' => 'Reason', 'requested_by' => 'Requested by', 'received_by' => 'Received by', 'approved_by' => 'Reviewed by', 'created_by' => 'Entered by', 'cancelled_by' => 'Cancelled by',
         'gate_pass_no' => 'Gate pass number', 'department_id' => 'Department', 'vehicle_id' => 'Vehicle', 'driver_id' => 'Driver', 'dispatch_status' => 'Dispatch', 'dispatched_on' => 'Dispatched on', 'delivered_on' => 'Delivered on',
         'lines' => 'Items', 'item_id' => 'Item', 'system_quantity' => 'In the register', 'counted_quantity' => 'Counted', 'quantity' => 'Difference', 'contact' => 'Contact', 'mobile' => 'Mobile', 'designation' => 'Designation',
-        'district' => 'District', 'details' => 'Type or details', 'role_id' => 'Role', 'name' => 'Name', 'username' => 'Username', 'closed_at' => 'Closed', 'reopen_reason' => 'Reason to reopen',
+        'district' => 'District', 'details' => 'Type or details', 'role_id' => 'Role', 'name' => 'Name', 'username' => 'Username', 'closed_at' => 'Closed', 'reopen_reason' => 'Reason to reopen', 'photos' => 'Photos',
     ];
 
     private const MODELS = ['category_id' => ItemCategory::class, 'supplier_id' => Supplier::class, 'destination_id' => Destination::class, 'requested_by' => Person::class, 'received_by' => Person::class,
         'approved_by' => User::class, 'created_by' => User::class, 'cancelled_by' => User::class, 'department_id' => Department::class, 'vehicle_id' => Vehicle::class, 'driver_id' => Driver::class, 'item_id' => Item::class, 'role_id' => Role::class];
 
     /** Not worth reading: working columns that follow from the others. */
-    private const SKIP = ['id', 'code', 'import_batch_id', 'approved_at', 'attachment', 'closed_by', 'locale'];
+    private const SKIP = ['id', 'code', 'import_batch_id', 'approved_at', 'attachment', 'receipt_id', 'closed_by', 'locale'];
 
     private array $names = [];
 

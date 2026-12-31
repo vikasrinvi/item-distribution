@@ -47,7 +47,9 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 - The **role** decides what a person may do. The **departments** decide which items they may do it with.
 - A person can be limited further to some items of the department.
 - Every item line has its own **VR number**, for example `GR2612-418`: goods received, year 26, month 12, serial number 418 of that month. `GS` is goods sent and `SC` a stock count; the letters can be changed in Settings. Every entry gets it as soon as it is saved, and keeps it when it is corrected. Numbers are never used twice.
-- New goods need the party. The bill number and bill date may stay empty. **Goods received > Grid like Excel** is for typing or pasting many lines at once.
+- New goods need the party. The bill number and bill date may stay empty. **Donation > Bulk stock add** is for typing or pasting many lines at once, and **Bulk stock dispatch** does the same for goods sent.
+- **Donation > Donate directly** is for goods that were never stocked. It writes one entry of goods received and one of goods sent for the same day, so the stock stays as it is. Correct or cancel the entry of goods sent; the other one follows.
+- **Photos** (JPG, PNG, WebP, PDF up to 8 MB) can be added to every entry, stock count, item, category, department, supplier, person, place, vehicle, driver and user. They are in `storage/app/attachments` and in every backup.
 - **Goods received > Only where the party is missing** lists old entries without a party.
 - **Dashboard** shows findings in plain sentences, a forecast with its tested error, main goods, places, stock that runs out, and unusual entries. It is all worked out on this computer; the methods are named at the foot of the page.
 - **Ask your data** understands names from the lists and words for time, place and order, in English and Hindi. It is not an internet AI.

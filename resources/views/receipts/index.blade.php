@@ -1,5 +1,5 @@
 <x-layout :title="__('Goods received')" wide>
-<div class="head"><h1>{{ __('Goods received') }}</h1>@include('partials.download')@can('receipts.create')<a class="btn" href="{{ route('receipts.create') }}">{{ __('New entry') }}</a><a class="btn in" href="{{ route('receipts.grid') }}">{{ __('Grid like Excel') }}</a>@endcan</div>
+<div class="head"><h1>{{ __('Goods received') }}</h1>@include('partials.download')@can('receipts.create')<a class="btn" href="{{ route('receipts.create') }}">{{ __('New entry') }}</a><a class="btn in" href="{{ route('bulk.show', 'add') }}">{{ __('Bulk stock add') }}</a>@endcan</div>
 <form class="filters">
   @include('partials.search')
   <div class="vrbox"><label for="vr">{{ __('VR no.') }}</label><input id="vr" name="vr" value="{{ request('vr') }}" maxlength="30" autocomplete="off" placeholder="{{ \App\Services\Vouchers::series('in', now()->toDateString()) }}-15"></div>

@@ -9,6 +9,8 @@ class StockCorrection extends Model
 {
     use LogsActivity;
 
+    use Concerns\HasPhotos;
+
     protected $fillable = ['item_id', 'corrected_on', 'system_quantity', 'counted_quantity', 'quantity', 'reason', 'status', 'created_by', 'approved_by'];
 
     protected $casts = ['corrected_on' => 'date:Y-m-d', 'system_quantity' => 'float', 'counted_quantity' => 'float', 'quantity' => 'float'];

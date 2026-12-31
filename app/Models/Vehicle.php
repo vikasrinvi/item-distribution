@@ -11,6 +11,8 @@ class Vehicle extends Model
 {
     use HasLocalName, LogsActivity;
 
+    use Concerns\HasPhotos;
+
     protected $fillable = ['name_en', 'name_hi', 'details', 'is_active'];
 
     protected $casts = ['is_active' => 'boolean'];

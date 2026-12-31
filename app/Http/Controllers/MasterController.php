@@ -9,6 +9,7 @@ use App\Models\Driver;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Person;
+use App\Models\Photo;
 use App\Models\Supplier;
 use App\Models\Vehicle;
 use App\Services\Exporter;
@@ -128,7 +129,7 @@ class MasterController extends Controller
         $model = $this->model($type);
         $q = $model::query()->when($request->input('q'), fn ($q, $s) => $q->where(fn ($q) => $q->where('name_en', 'like', "%$s%")->orWhere('name_hi', 'like', "%$s%")));
         $type === 'items' && $q->visibleTo($request->user());
-        $rows = $q->get();
+        $rows = $q->with('photos')->get();
         if ($format = $request->input('format')) {
             return $exporter->respond(self::export($type, $rows), $format) ?? abort(404);
         }
@@ -181,7 +182,10 @@ class MasterController extends Controller
 
     public function store(Request $request, string $type)
     {
-        $this->save($request, $type, new ($this->model($type)));
+        $row = new ($this->model($type));
+        Photo::check($request);
+        $this->save($request, $type, $row);
+        Photo::keep($request, $row);
 
         return redirect()->route('masters.index', $type)->with('done', __('Saved.'));
     }
@@ -248,6 +252,7 @@ class MasterController extends Controller
                 [$t, $c] = explode('.', $u);
                 DB::table($t)->where($c, $from->id)->update([$c => $to->id]);
             }
+            Photo::where(['owner_type' => $type, 'owner_id' => $from->id])->update(['owner_id' => $to->id]);
             $from->update(['is_active' => false]);
             ActivityLog::record('merged', $to, ['new' => ['from' => $from->name_en, 'into' => $to->name_en]]);
         });

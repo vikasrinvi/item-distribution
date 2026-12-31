@@ -46,10 +46,55 @@ class StockService
         }, 10);
     }
 
+    /** Set while both halves of a direct donation are written: what comes in goes out again, so no day can fall short. */
+    private bool $together = false;
+
+    private function together(bool $on, \Closure $do)
+    {
+        $was = $this->together;
+        $this->together = $was || $on;
+        try {
+            return $do();
+        } finally {
+            $this->together = $was;
+        }
+    }
+
+    /**
+     * Goods that are given away without having been in stock: one entry of goods received and one of goods sent, on the same day.
+     *
+     * @param array $in  party, bill and bill date of the goods, all optional
+     * @param array $out place, people and remark
+     */
+    public function donate(string $day, array $in, array $out, array $lines, int $userId, bool $approve, bool $handedOver): Issue
+    {
+        return DB::transaction(fn () => $this->together(true, function () use ($day, $in, $out, $lines, $userId, $approve, $handedOver) {
+            $plain = array_map(fn ($l) => array_diff_key($l, ['remark' => 1]), $lines);
+            $receipt = $this->createReceipt($in + ['received_on' => $day, 'type' => 'purchase', 'remark' => $out['remark'] ?? null, 'created_by' => $userId], $lines);
+            $issue = $this->saveIssue(null, $out + ['issued_on' => $day, 'created_by' => $userId, 'receipt_id' => $receipt->id], $plain, true);
+            if ($approve) {
+                $issue = $this->approveIssue($issue, Setting::approval() ? $userId : null);
+                $handedOver && $issue->update(['dispatch_status' => 'delivered', 'dispatched_on' => $day, 'delivered_on' => $day]);
+            }
+
+            return $issue;
+        }), 10);
+    }
+
+    /** The goods received of a direct donation follow every change of the goods sent. */
+    private function follow(Issue $issue): void
+    {
+        $r = Receipt::findOrFail($issue->receipt_id);
+        $this->amend($r, ['received_on' => $issue->issued_on->toDateString()], $this->linesOf($issue));
+    }
+
     public function cancelReceipt(Receipt $receipt, string $reason, ?int $userId): void
     {
         DB::transaction(function () use ($receipt, $reason, $userId) {
             $receipt = Receipt::lockForUpdate()->findOrFail($receipt->id);
+            if (! $this->together && $receipt->donation()->where('status', 'approved')->exists()) {
+                throw new RegisterException(__('These goods were given away directly. Cancel the entry of goods sent; this one is then cancelled with it.'));
+            }
             if ($receipt->status !== 'posted') {
                 throw new RegisterException(__('This entry is already cancelled.'));
             }
@@ -65,7 +110,8 @@ class StockService
             Vouchers::lock();
             $this->requireLines($lines);
             FinancialYear::openForDate($data['issued_on']);
-            if ($submit) {
+            $paired = $this->together || $issue?->isPaired();
+            if ($submit && ! $paired) {
                 $this->requireStock($lines, Carbon::parse($data['issued_on'])->toDateString());
             }
             $data += ['reason' => null];
@@ -82,6 +128,9 @@ class StockService
             }
             $this->keepLines($issue, $lines);
             Vouchers::give('issue_lines', 'issue_id', $issue->id, $issue->issued_on->toDateString());
+            if ($paired && ! $this->together) {
+                $this->together(true, fn () => $this->follow($issue));
+            }
 
             return $issue;
         }, 10);
@@ -98,7 +147,7 @@ class StockService
             }
             $lines = $this->linesOf($issue);
             $this->requireLines($lines);
-            $this->post('issue', $issue->id, $issue->issued_on, $lines, -1);
+            $this->together($issue->isPaired(), fn () => $this->post('issue', $issue->id, $issue->issued_on, $lines, -1));
             $issue->update([
                 'status' => 'approved',
                 'approved_by' => $userId,
@@ -128,6 +177,7 @@ class StockService
                 throw new RegisterException(__('This entry is cancelled or not approved, so it cannot be corrected here.'));
             }
             $this->requireLines($lines);
+            $paired = $doc instanceof Issue && $doc->isPaired();
             [$oldDay, $newDay] = [$doc->$dated->toDateString(), Carbon::parse($data[$dated])->toDateString()];
             FinancialYear::openForDate($oldDay);
             FinancialYear::openForDate($newDay);
@@ -138,17 +188,23 @@ class StockService
             Vouchers::give($table, "{$type}_id", $doc->id, $newDay);
             $now = $this->linesOf($doc);
             if ($was != $now || $oldDay !== $newDay) {
+                if ($doc instanceof Receipt && ! $this->together && $doc->donation()->whereIn('status', ['submitted', 'approved'])->exists()) {
+                    throw new RegisterException(__('These goods were given away directly. Correct items, quantities and date in the entry of goods sent; this one follows.'));
+                }
                 $items = Item::whereIn('id', [...array_column($was, 'item_id'), ...array_column($now, 'item_id')])->orderBy('id')->lockForUpdate()->get();
                 $before = $items->mapWithKeys(fn ($i) => [$i->id => $this->byDay($i->id)])->all();
                 $this->write($type, $doc->id, $oldDay, $was, -$sign, true);
                 DB::table('stock_movements')->where(['source_type' => $type, 'source_id' => $doc->id])->update(['is_replaced' => true]);
                 $this->write($type, $doc->id, $newDay, $now, $sign);
-                foreach ($items->where('is_stock_tracked', true) as $i) {
+                foreach ($paired || $this->together ? [] : $items->where('is_stock_tracked', true) as $i) {
                     $this->requireNoWorse($i, $before[$i->id], $this->byDay($i->id));
                 }
             }
             if ($wasText !== $text = $this->text($doc)) {
                 ActivityLog::record('corrected', $doc, ['old' => ['lines' => $wasText], 'new' => ['lines' => $text]]);
+            }
+            if ($paired) {
+                $this->together(true, fn () => $this->follow($doc));
             }
 
             return $doc;
@@ -225,7 +281,9 @@ class StockService
                 throw new RegisterException(__('Only an approved entry can be cancelled.'));
             }
             $this->post('issue', $issue->id, $issue->issued_on, $this->linesOf($issue), 1, true);
+            $paired = $issue->isPaired();
             $issue->update(['status' => 'cancelled', 'reason' => $reason, 'cancelled_by' => $userId, 'dispatch_status' => null]);
+            $paired && $this->together(true, fn () => $this->cancelReceipt($issue->source, $reason, $userId));
         }, 10);
     }
 
@@ -270,7 +328,7 @@ class StockService
         foreach ($lines as $l) {
             $item = $items[$l['item_id']];
             $q = round($sign * $l['quantity'], 2);
-            if ($q < 0 && $item->is_stock_tracked && ! self::$allowNegativeHistory) {
+            if ($q < 0 && $item->is_stock_tracked && ! $this->together && ! self::$allowNegativeHistory) {
                 $this->requireRoom($item, $day, -$q);
             }
             $this->write($type, $id, $day, [$l], $sign, $reversal);

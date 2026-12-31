@@ -14,7 +14,7 @@ class Help
     /** topic => [permission needed (null = everyone), page it explains, words shown on its button] */
     private const TOPICS = [
         'start' => [null, null], 'login' => [null, null],
-        'received' => ['receipts.create', 'receipts.create'], 'grid' => ['receipts.create', 'receipts.grid'], 'vr' => [null, 'find'],
+        'received' => ['receipts.create', 'receipts.create'], 'donate' => [['receipts.create', 'issues.create'], 'bulk.show:donate'], 'grid' => [['receipts.create', 'issues.create'], 'bulk.show:add'], 'photos' => [null, null], 'vr' => [null, 'find'],
         'sent' => ['issues.create', 'issues.create'], 'review' => ['issues.approve', 'issues.index'], 'dispatch' => ['dispatch.view', 'dispatch.index'],
         'mistakes' => [null, 'mine'], 'search' => [null, null], 'stock' => ['stock.view', 'stock.index'], 'count' => ['stock.count', 'corrections.index'],
         'dashboard' => ['reports.view', 'dashboard'], 'reports' => ['reports.view', 'reports'], 'sheet' => ['reports.view', 'reports.sheet'],
@@ -24,7 +24,7 @@ class Help
 
     /** Which topic explains which screen; the first match counts. */
     private const SCREENS = [
-        'receipts.edit' => 'mistakes', 'issues.correct*' => 'mistakes', 'receipts.grid*' => 'grid', 'receipts.*' => 'received', 'issues.create' => 'sent', 'issues.edit' => 'sent', 'issues.*' => 'review', 'dispatch.*' => 'dispatch', 'corrections.*' => 'count',
+        'receipts.edit' => 'mistakes', 'issues.correct*' => 'mistakes', 'receipts.*' => 'received', 'issues.create' => 'sent', 'issues.edit' => 'sent', 'issues.*' => 'review', 'dispatch.*' => 'dispatch', 'corrections.*' => 'count',
         'dashboard' => 'dashboard', 'stock.show' => 'reports', 'stock.*' => 'stock', 'reports.sheet' => 'sheet', 'reports' => 'reports', 'builder*' => 'reports', 'masters.*' => 'lists', 'prices.*' => 'rates', 'years.*' => 'rates',
         'users.*' => 'users', 'roles.*' => 'users', 'activity' => 'log', 'data.*' => 'data', 'settings.*' => 'data', 'mine' => 'mistakes', 'find' => 'vr', 'password.*' => 'login',
     ];
@@ -43,14 +43,25 @@ class Help
                 continue;
             }
             $me = auth()->user();
-            $out[$key] = $text[$key] + ['steps' => [], 'notes' => [], 'url' => $route && $me && $may($me) && ! ($key === 'review' && ! $me->allows('issues.view')) ? route($route) : null];
+            $out[$key] = $text[$key] + ['steps' => [], 'notes' => [], 'url' => $route && $me && $may($me) && ! ($key === 'review' && ! $me->allows('issues.view')) ? self::url($route, $me) : null];
         }
 
         return $out;
     }
 
+    /** "bulk.show:add" is the page of one kind, for those who may open it. */
+    private static function url(string $route, User $me): ?string
+    {
+        [$name, $kind] = explode(':', $route) + [1 => null];
+
+        return $kind === null ? route($name) : (\App\Http\Controllers\BulkController::allowed($me, $kind) ? route($name, $kind) : null);
+    }
+
     public static function topicFor(): string
     {
+        if (request()->routeIs('bulk.*')) {
+            return request()->route('kind') === 'donate' ? 'donate' : 'grid';
+        }
         foreach (self::SCREENS as $route => $topic) {
             if (request()->routeIs($route)) {
                 return $topic === 'review' && ! Setting::approval() ? 'sent' : $topic;

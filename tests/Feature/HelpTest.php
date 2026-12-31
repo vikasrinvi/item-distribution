@@ -37,8 +37,9 @@ class HelpTest extends RegisterTestCase
 
     public function test_everyone_gets_help_for_their_own_work(): void
     {
-        $this->actingAs($this->admin)->get('/help')->assertOk()->assertSee('id="users"', false)->assertSee('<b>Save all rows</b>', false)->assertDontSee('{Save');
-        $this->get('/receipts/grid')->assertSee('/help#grid');
+        $this->actingAs($this->admin)->get('/help')->assertOk()->assertSee('id="users"', false)->assertSee('<b>Save the donation</b>', false)->assertDontSee('{Save');
+        $this->get('/bulk/add')->assertSee('/help#grid');
+        $this->get('/bulk/donate')->assertSee('/help#donate');
         $this->get('/issues')->assertSee('/help#review');
         $this->actingAs($this->worker)->get('/help')->assertOk()->assertSee('id="received"', false)->assertDontSee('id="users"', false)->assertDontSee('id="review"', false);
         $this->get('/')->assertSee('/help#start')->assertSee('name="q"', false);

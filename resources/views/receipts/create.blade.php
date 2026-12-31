@@ -1,6 +1,6 @@
 @php($worker = auth()->user()->isWorker())
 <x-layout :title="__('Goods received')">
-<div class="head"><h1 class="dir in">{{ __('Goods received') }}</h1><a class="btn in" href="{{ route('receipts.grid') }}">{{ __('Grid like Excel') }}</a><a class="btn" href="{{ $worker ? route('home') : route('receipts.index') }}">{{ __('Back') }}</a></div>
+<div class="head"><h1 class="dir in">{{ __('Goods received') }}</h1><a class="btn in" href="{{ route('bulk.show', 'add') }}">{{ __('Bulk stock add') }}</a><a class="btn" href="{{ $worker ? route('home') : route('receipts.index') }}">{{ __('Back') }}</a></div>
 <form method="post" action="{{ route('receipts.store') }}" enctype="multipart/form-data" data-entry="in" class="goods-in steps">@csrf
 @include('partials.chooser')
 <section class="sheet"><h2>{{ __('4. Date and party') }}</h2>
@@ -13,11 +13,11 @@
     <p data-show-when="type=purchase"><label for="bd">{{ __('Bill date') }} <span class="hint">{{ __('if there is one') }}</span></label><input id="bd" type="date" name="bill_date" value="{{ old('bill_date') }}" max="{{ now()->toDateString() }}"></p>
     <p class="wide"><label for="rem">{{ __('Remark') }}</label><input id="rem" name="remark" value="{{ old('remark') }}" maxlength="1000"></p>
   </div>
-  <details class="more" @if(old('type', 'purchase') !== 'purchase') open @endif><summary>{{ __('Returned goods, opening stock or photo of the bill') }}</summary><div class="fields" style="margin-top:10px">
+  <details class="more" @if(old('type', 'purchase') !== 'purchase') open @endif><summary>{{ __('Returned goods or opening stock') }}</summary><div class="fields" style="margin-top:10px">
     <div class="wide"><span class="label">{{ __('Type') }}</span><div class="choice">
       @foreach($worker ? ['purchase', 'return'] : \App\Models\Receipt::TYPES as $t)<label><input type="radio" name="type" value="{{ $t }}" @checked(old('type', 'purchase') === $t)>{{ __("receipt.$t") }}</label>@endforeach</div></div>
-    <p><label for="att">{{ __('Photo or PDF of the bill') }}</label><input id="att" type="file" name="attachment" accept="image/jpeg,image/png,application/pdf"></p>
   </div></details>
+  @include('partials.photos', ['label' => __('Photos of the goods or the bill')])
 </section>
 <section class="sheet"><h2>{{ __('5. Quantity') }}</h2><p class="hint" data-nothing hidden>{{ __('Choose an item above. It then appears here.') }}</p>
 @include('partials.picker', ['chosen' => []])</section>

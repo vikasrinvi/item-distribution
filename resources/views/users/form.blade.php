@@ -19,4 +19,5 @@
 <div data-show-when="all_items=0">@foreach($departments as $d)<fieldset class="tick" data-dept="{{ $d->id }}"><legend>{{ $d->name }}</legend>@foreach($d->items as $i)<label class="check"><input type="checkbox" name="items[]" value="{{ $i->id }}" @checked(in_array($i->id, old('items', $own)))>{{ $i->name }}</label>@endforeach</fieldset>@endforeach</div></div></section>
 <label class="check"><input type="checkbox" name="is_active" value="1" @checked($errors->any() ? old('is_active') : $user->is_active)>{{ __('In use') }}</label>
 <div class="savebar"><button class="btn main">{{ __('Save') }}</button></div></form>
+@if($user->exists)<div style="margin-top:20px">@include('partials.gallery', ['owner' => $user])</div>@endif
 </x-layout>

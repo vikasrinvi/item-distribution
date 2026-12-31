@@ -10,6 +10,8 @@ class Item extends Model
 {
     use HasLocalName, LogsActivity;
 
+    use Concerns\HasPhotos;
+
     /** Only the items the user may see. */
     public function scopeVisibleTo($q, ?User $u)
     {

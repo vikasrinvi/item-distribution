@@ -10,6 +10,8 @@ class Person extends Model
 {
     use HasLocalName, LogsActivity;
 
+    use Concerns\HasPhotos;
+
     protected $table = 'people';
 
     protected $fillable = ['name_en', 'name_hi', 'mobile', 'designation', 'is_active'];

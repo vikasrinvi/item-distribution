@@ -11,6 +11,8 @@ class Department extends Model
 {
     use HasLocalName, LogsActivity;
 
+    use Concerns\HasPhotos;
+
     protected $fillable = ['name_en', 'name_hi', 'is_active'];
 
     protected $casts = ['is_active' => 'boolean'];

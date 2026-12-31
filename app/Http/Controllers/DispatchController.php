@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Driver;
 use App\Models\Issue;
+use App\Models\Photo;
 use App\Models\Vehicle;
 use App\Services\Exporter;
 use App\Services\Vouchers;
@@ -25,7 +26,7 @@ class DispatchController extends Controller
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))
             ->when($f['text'] ?? null, fn ($q, $v) => Search::in($q, $v, ['gate_pass_no', 'remark', 'delivery_note'], ['destination', 'requester', 'receiver', 'vehicle', 'driver'], 'issued_on', true, $request->user()->itemIds()));
         $counts = (clone $base)->groupBy('dispatch_status')->selectRaw('dispatch_status s, COUNT(*) n')->pluck('n', 's');
-        $q = $base->with('lines.item', 'destination', 'receiver', 'vehicle', 'driver')
+        $q = $base->with('lines.item', 'destination', 'receiver', 'vehicle', 'driver', 'photos')
             ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
             ->when($status !== 'all', fn ($q) => $q->where('dispatch_status', $status))
             ->when($f['vehicle'] ?? null, fn ($q, $v) => $q->where('vehicle_id', $v))->when($f['driver'] ?? null, fn ($q, $v) => $q->where('driver_id', $v))
@@ -49,6 +50,7 @@ class DispatchController extends Controller
     {
         abort_unless($issue->whollyWithin($request->user()), 403, __('This entry has items of another department.'));
         abort_unless($issue->status === 'approved' && $issue->dispatch_status, 403);
+        Photo::check($request);
         $step = $request->validate(['step' => ['required', Rule::in(['dispatch', 'deliver', 'undo'])]])['step'];
         $data = match ($step) {
             'dispatch' => $request->validate(['vehicle_id' => 'nullable|exists:vehicles,id', 'driver_id' => 'nullable|exists:drivers,id',
@@ -64,6 +66,7 @@ class DispatchController extends Controller
             }
             $now->update($data);
         });
+        Photo::keep($request, $issue);
 
         return back()->with('done', __('Gate pass :no: :status.', ['no' => $issue->gate_pass_no, 'status' => __('dispatch.'.$data['dispatch_status'])]));
     }

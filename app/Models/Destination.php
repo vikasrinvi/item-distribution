@@ -10,6 +10,8 @@ class Destination extends Model
 {
     use HasLocalName, LogsActivity;
 
+    use Concerns\HasPhotos;
+
     public const TYPES = ['office', 'town', 'temple', 'institution', 'other'];
 
     protected $table = 'destinations';

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\BulkController;
 use App\Http\Controllers\MasterController;
 use App\Models\User;
 
@@ -17,11 +18,15 @@ class Menu
         $menu = [
             [__('Home'), route('home'), $at('home')],
             [__('Dashboard'), route('dashboard'), $at('dashboard'), 'reports.view'],
+            [__('Donation'), [
+                ...array_map(fn ($k) => [BulkController::title($k), route('bulk.show', $k), $at('bulk.*') && $r->route('kind') === $k, fn () => BulkController::allowed($u, $k)], ['donate', 'add', 'dispatch']),
+                [__('Direct donations made'), route('issues.index', ['direct' => 1]), $at('issues.index') && $r->boolean('direct'), 'issues.view'],
+            ]],
             [__('Master data'), [$list('items'), $list('categories'), $list('departments'), $list('suppliers'), $list('people'), [__('Item prices'), route('prices.index'), $at('prices.*'), 'masters.rates'], [__('Financial years'), route('years.index'), $at('years.*'), 'masters.rates']]],
             [__('Dispatch master'), [$list('destinations'), $list('vehicles'), $list('drivers')]],
             [__('Transactions'), [
                 [__('Goods received'), route('receipts.index'), $at('receipts.*'), 'receipts.view'],
-                [__('Goods sent'), route('issues.index'), $at('issues.*'), 'issues.view'],
+                [__('Goods sent'), route('issues.index'), $at('issues.*') && ! $r->boolean('direct'), 'issues.view'],
                 [__('Dispatch and delivery'), route('dispatch.index'), $at('dispatch.*'), 'dispatch.view'],
                 [__('Stock count'), route('corrections.index'), $at('corrections.*'), 'stock.count'],
                 [__('My entries'), route('mine'), $at('mine'), fn () => $u->allows('receipts.create') || $u->allows('issues.create')],

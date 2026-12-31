@@ -10,6 +10,8 @@ class Receipt extends Model
 {
     use LogsActivity, ScopedByItems;
 
+    use Concerns\HasPhotos;
+
     public const TYPES = ['purchase', 'return', 'opening'];
 
     protected $fillable = ['received_on', 'type', 'supplier_id', 'destination_id', 'invoice_no', 'bill_date', 'remark', 'attachment', 'status', 'cancel_reason', 'created_by', 'cancelled_by', 'import_batch_id', 'department_id'];
@@ -31,6 +33,12 @@ class Receipt extends Model
         return $this->belongsTo(Destination::class);
     }
 
+    /** The entry of goods sent that belongs to it, when the goods were given away directly. */
+    public function donation()
+    {
+        return $this->hasOne(Issue::class, 'receipt_id');
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -45,7 +53,7 @@ class Receipt extends Model
     /** Bought goods must name the party; older entries may not. */
     public function partyMissing(): bool
     {
-        return $this->type === 'purchase' && ! $this->supplier_id;
+        return $this->type === 'purchase' && ! $this->supplier_id && ! $this->donation;
     }
 
     public function canceller()

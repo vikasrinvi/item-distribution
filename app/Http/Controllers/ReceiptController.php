@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ReadsLines;
-use App\Exceptions\RegisterException;
 use App\Models\Destination;
 use App\Models\Item;
+use App\Models\Photo;
 use App\Models\Receipt;
 use App\Models\Supplier;
 use App\Services\Exporter;
@@ -16,8 +16,6 @@ use App\Support\Fmt;
 use App\Support\Search;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class ReceiptController extends Controller
@@ -34,7 +32,7 @@ class ReceiptController extends Controller
             ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
             ->when($f['type'] ?? null, fn ($q, $v) => $q->where('type', $v))->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
             ->when($f['text'] ?? null, fn ($q, $v) => Search::in($q, $v, ['invoice_no', 'remark'], ['supplier', 'destination', 'creator'], 'received_on', true, $ids))
-            ->when($f['missing'] ?? null, fn ($q) => $q->where('type', 'purchase')->where('status', 'posted')->whereNull('supplier_id'))
+            ->when($f['missing'] ?? null, fn ($q) => $q->where('type', 'purchase')->where('status', 'posted')->whereNull('supplier_id')->whereDoesntHave('donation'))
             ->orderByDesc('received_on')->orderByDesc('id');
         if ($format = $f['format'] ?? null) {
             $t = Templates::table('receipts')->column('vr', __('VR no.'))->column('status', __('Status'))->column('by', __('Entered by'));
@@ -63,8 +61,8 @@ class ReceiptController extends Controller
             'type' => ['required', Rule::in($request->user()->isWorker() ? ['purchase', 'return'] : Receipt::TYPES)],
             'destination_id' => 'nullable|required_if:type,return|exists:destinations,id',
             'remark' => 'nullable|string|max:1000',
-            'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:8192',
         ]);
+        Photo::check($request);
         $lines = $this->lines($request);
         $data += $this->chosen($request, $data['received_on'], $lines);
         if ($data['type'] !== 'return') {
@@ -73,14 +71,11 @@ class ReceiptController extends Controller
         $data += $data['type'] === 'purchase' ? $this->bill($request) : ['supplier_id' => null, 'invoice_no' => null, 'bill_date' => null];
         if (! empty($data['invoice_no']) && ! empty($data['supplier_id']) && ! $request->boolean('same_invoice')
             && $old = Receipt::where(['supplier_id' => $data['supplier_id'], 'invoice_no' => $data['invoice_no'], 'status' => 'posted'])->first()) {
-            return back()->withInput($request->except('attachment'))->with('repeat', $old->id)
+            return back()->withInput($request->except('photos'))->with('repeat', $old->id)
                 ->with('error', __('Bill :no was already entered on :date. Save again only if this is a different receipt.', ['no' => $old->invoice_no, 'date' => Fmt::date($old->received_on)]));
         }
-        unset($data['attachment']);
         $receipt = $stock->createReceipt($this->withParty($data) + ['created_by' => $request->user()->id], $lines);
-        if ($file = $request->file('attachment')) {
-            $receipt->updateQuietly(['attachment' => $file->store('attachments', 'local')]);
-        }
+        Photo::keep($request, $receipt);
 
         return $request->user()->isWorker()
             ? redirect()->route('mine')->with('done', __('Saved. Stock is updated.'))
@@ -91,16 +86,8 @@ class ReceiptController extends Controller
     {
         $this->mayOpen($request, $receipt);
 
-        return view('receipts.show', ['receipt' => $receipt->load('lines.item', 'supplier', 'destination', 'creator', 'canceller', 'department'),
+        return view('receipts.show', ['receipt' => $receipt->load('lines.item', 'supplier', 'destination', 'creator', 'canceller', 'department', 'donation'),
             'whole' => $receipt->whollyWithin($request->user())]);
-    }
-
-    public function file(Request $request, Receipt $receipt)
-    {
-        $this->mayOpen($request, $receipt);
-        abort_unless($receipt->attachment && Storage::disk('local')->exists($receipt->attachment), 404);
-
-        return Storage::disk('local')->response($receipt->attachment);
     }
 
     public function cancel(Request $request, Receipt $receipt, StockService $stock)
@@ -140,104 +127,6 @@ class ReceiptController extends Controller
         abort_unless($receipt->status === 'posted', 403);
     }
 
-    /** The sheet for typing many lines at once, like Excel. */
-    public function grid(Request $request)
-    {
-        $u = $request->user();
-        $items = Item::with('category')->visibleTo($u)->where('is_active', true)->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order, $i->id]);
-
-        return view('receipts.grid', ['items' => $items->map(fn ($i) => ['id' => $i->id, 'name' => $i->name, 'find' => mb_strtolower($i->name_en.' '.$i->name_hi.' '.$i->category->name_en), 'unit' => __('unit.'.$i->unit), 'piece' => $i->unit === 'piece', 'pack' => $i->pack_size])->values(),
-            'parties' => Supplier::active()->get()->sortBy('name')->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'find' => mb_strtolower($s->name_en.' '.$s->name_hi)])->values(),
-            'newParty' => $u->allows('masters.people'), 'rows' => session('grid', []), 'wrong' => session('grid_wrong', []), 'repeat' => session('grid_repeat', [])]);
-    }
-
-    /** Lines with the same date, party and bill become one entry. Either every line is saved or none. */
-    public function storeGrid(Request $request, StockService $stock)
-    {
-        $keys = ['date', 'party', 'bill', 'bill_date', 'item', 'cartons', 'quantity', 'remark'];
-        $rows = json_decode((string) $request->input('rows'), true);
-        $rows = collect(is_array($rows) ? array_slice($rows, 0, 1000) : [])->filter(fn ($r) => is_array($r))
-            ->map(fn ($r) => array_map(fn ($k) => is_scalar($r[$k] ?? null) ? trim((string) $r[$k]) : '', array_combine($keys, $keys)))
-            ->filter(fn ($r) => implode('', array_diff_key($r, ['date' => 1])) !== '')->values();
-        $wrong = [];
-        $items = $this->byName(Item::visibleTo($request->user())->where('is_active', true)->get());
-        $parties = $this->byName(Supplier::all());
-        $groups = [];
-        foreach ($rows as $n => $r) {
-            $v = Validator::make($r, ['date' => 'required|date_format:Y-m-d|before_or_equal:today|after:2000-01-01', 'party' => 'required|max:150', 'bill' => 'max:60', 'bill_date' => 'nullable|date_format:Y-m-d|before_or_equal:today|after:2000-01-01',
-                'item' => 'required', 'cartons' => 'nullable|numeric|min:0|max:999999', 'quantity' => 'nullable|numeric|min:0|max:9999999', 'remark' => 'max:1000'], [],
-                ['date' => __('Date'), 'party' => __('Party / supplier'), 'bill' => __('Bill number'), 'bill_date' => __('Bill date'), 'item' => __('Item'), 'cartons' => __('Cartons'), 'quantity' => __('Quantity'), 'remark' => __('Remark')]);
-            $bad = array_map(fn ($m) => $m[0], $v->errors()->toArray());
-            foreach (['date', 'bill_date'] as $d) {
-                if ($r[$d] !== '' && ! preg_match('/^\d{4}-\d\d-\d\d$/', $r[$d])) {
-                    $bad[$d] = __('Write the date as DD-MM-YYYY');
-                }
-            }
-            $item = $items[Templates::norm($r['item'])] ?? null;
-            if (! $item && ! isset($bad['item'])) {
-                $bad['item'] = __('This item is not in your list.');
-            }
-            $party = $parties[Templates::norm($r['party'])] ?? null;
-            if (! $party && ! isset($bad['party']) && ! $request->user()->allows('masters.people')) {
-                $bad['party'] = __('This party is not in the list. Ask the admin to add it.');
-            }
-            $c = isset($bad['cartons']) ? 0 : (float) $r['cartons'];
-            $q = isset($bad['quantity']) ? 0 : round((float) $r['quantity'], 2);
-            if ($item && $item->pack_size && $q == 0 && $c > 0) {
-                $q = round($c * $item->pack_size);
-            }
-            if (! isset($bad['quantity'])) {
-                if ($q <= 0) {
-                    $bad['quantity'] = __('Enter a quantity.');
-                } elseif ($item && $item->unit === 'piece' && abs($q - round($q)) > 0.001) {
-                    $bad['quantity'] = __('Pieces must be a whole number.');
-                }
-            }
-            if ($bad) {
-                $wrong[$n] = $bad;
-
-                continue;
-            }
-            $key = implode("\x1f", [$r['date'], Templates::norm($party?->name_en ?? $r['party']), Templates::norm($r['bill']), $r['bill_date']]);
-            $groups[$key] ??= ['data' => ['received_on' => $r['date'], 'type' => 'purchase', 'supplier_id' => $party?->id, 'new_party' => $party ? null : $r['party'], 'invoice_no' => $r['bill'] ?: null, 'bill_date' => $r['bill_date'] ?: null], 'lines' => []];
-            $groups[$key]['lines'][] = ['item_id' => $item->id, 'quantity' => $q, 'cartons' => $item->pack_size && $c > 0 ? $c : null, 'remark' => $r['remark'] ?: null];
-        }
-        $again = fn (string $say, array $more = []) => redirect()->route('receipts.grid')->with(['grid' => $rows->all(), 'grid_wrong' => $wrong, 'error' => $say] + $more);
-        if ($rows->isEmpty()) {
-            return $again(__('Nothing to save. Fill at least one row.'));
-        }
-        if ($wrong) {
-            return $again(__('Nothing is saved yet. Correct the red rows (:n) and save again.', ['n' => count($wrong)]));
-        }
-        if (! $request->boolean('same_invoice')) {
-            $repeat = [];
-            foreach ($groups as $g) {
-                if ($g['data']['supplier_id'] && $g['data']['invoice_no'] && $old = $this->sameBill($g['data']['supplier_id'], $g['data']['invoice_no'])) {
-                    $repeat[] = __('Bill :no was already entered on :date.', ['no' => $old->invoice_no, 'date' => Fmt::date($old->received_on)]);
-                }
-            }
-            if ($repeat) {
-                return $again(implode(' ', array_unique($repeat)), ['grid_repeat' => $repeat]);
-            }
-        }
-        try {
-            $made = DB::transaction(function () use ($groups, $stock, $request) {
-                $ids = [];
-                foreach ($groups as $g) {
-                    $ids[] = $stock->createReceipt($this->withParty($g['data']) + ['created_by' => $request->user()->id], $g['lines'])->id;
-                }
-
-                return $ids;
-            }, 10);
-        } catch (RegisterException $e) {
-            return $again($e->getMessage());
-        }
-        $vr = Vouchers::span(DB::table('receipt_lines')->whereIn('receipt_id', $made)->orderBy('id')->pluck('vr_no')->all());
-
-        return redirect()->route($request->user()->can('receipts.view') ? 'receipts.index' : 'mine')
-            ->with('done', __(':n lines saved. VR numbers: :list. Stock is updated.', ['n' => $rows->count(), 'list' => $vr]));
-    }
-
     /** Names in both languages, for finding what was typed. */
     private function byName($models): array
     {
@@ -274,11 +163,6 @@ class ReceiptController extends Controller
         }
 
         return $data;
-    }
-
-    private function sameBill(int $supplier, string $no): ?Receipt
-    {
-        return Receipt::where(['supplier_id' => $supplier, 'invoice_no' => $no, 'status' => 'posted'])->first();
     }
 
     private function mayOpen(Request $request, Receipt $receipt): void

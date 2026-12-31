@@ -10,6 +10,8 @@ class ItemCategory extends Model
 {
     use HasLocalName, LogsActivity;
 
+    use Concerns\HasPhotos;
+
     public function items()
     {
         return $this->hasMany(Item::class, 'category_id');
