@@ -8,6 +8,7 @@ use App\Models\ItemPriceLog;
 use App\Models\User;
 use App\Services\Exporter;
 use App\Support\LogText;
+use App\Support\Search;
 use App\Support\Table;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,21 +22,44 @@ class ActivityController extends Controller
 
     public function index(Request $request, Exporter $exporter)
     {
-        $f = $request->validate(['kind' => 'nullable|in:'.implode(',', self::KINDS), 'user' => 'nullable|integer', 'item' => 'nullable|integer', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'format' => 'nullable|string']);
+        $f = $request->validate(['kind' => 'nullable|in:'.implode(',', self::KINDS), 'text' => 'nullable|string|max:100', 'per' => 'nullable|integer', 'user' => 'nullable|integer', 'item' => 'nullable|integer', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'format' => 'nullable|string']);
         $kind = $f['kind'] ?? 'all';
         $me = $request->user();
         abort_if($kind === 'prices' && ! $me->allows('values.view') && ! $me->allows('masters.rates'), 403);
         $ids = $me->itemIds();
         $q = ($kind === 'prices' ? ItemPriceLog::with('user', 'item')->when($ids !== null, fn ($q) => $q->whereIn('item_id', $ids))->when($f['item'] ?? null, fn ($q, $v) => $q->where('item_id', $v)) : $this->activity($kind, $f['item'] ?? null, $ids))
+            ->when($f['text'] ?? null, fn ($q, $v) => $kind === 'prices' ? Search::in($q, $v, ['old_rate', 'new_rate'], ['item', 'user'], 'created_at') : $this->find($q, $v))
             ->when($f['user'] ?? null, fn ($q, $v) => $q->where('user_id', $v))->when($f['from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', $v))
             ->when($f['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<=', $v.' 23:59:59'))->latest('id');
         if ($format = $f['format'] ?? null) {
             return $exporter->respond($this->table($kind, $this->rows($kind, $q->limit(20000)->get())), $format) ?? abort(404);
         }
-        $log = $q->paginate(50)->withQueryString();
+        $log = $q->paginate(Search::perPage(50))->withQueryString();
 
         return view('users.activity', ['kind' => $kind, 'users' => User::orderBy('name')->get(), 'items' => Item::visibleTo($me)->orderBy('category_id')->orderBy('sort_order')->get(), 'log' => $log, 'rows' => $this->rows($kind, $log->getCollection()),
             'kinds' => array_filter(['all' => __('All changes'), 'items' => __('Items'), 'prices' => $me->allows('values.view') || $me->allows('masters.rates') ? __('Item prices') : null, 'entries' => __('Entries')])]);
+    }
+
+    /** Looks in the old and new values, the user, the item and the VR number. */
+    private function find($q, string $text)
+    {
+        foreach (Search::words($text) as $w) {
+            // Hindi is kept in the log as codes, so the word is looked for in that form too.
+            $like = [Search::like($w), Search::like(trim(json_encode($w), '"'))];
+            $q->where(function ($q) use ($w, $like) {
+                foreach (array_unique($like) as $x) {
+                    $q->orWhereRaw("changes like ? escape '!'", [$x]);
+                }
+                $q->orWhere(fn ($q) => Search::in($q, $w, ['record_type'], ['user'], 'created_at'));
+                $names = Item::whereRaw("name_en like ? escape '!'", [$like[0]])->orWhereRaw("name_hi like ? escape '!'", [$like[0]])->pluck('id');
+                $q->orWhere(fn ($q) => $q->where('record_type', 'Item')->whereIn('record_id', $names));
+                foreach (self::ENTRIES as $type => [$table, $key]) {
+                    $q->orWhere(fn ($q) => $q->where('record_type', $type)->whereIn('record_id', DB::table($table)->where(fn ($t) => $t->whereIn('item_id', $names)->orWhereRaw("vr_no like ? escape '!'", [$like[0]]))->select($key)));
+                }
+            });
+        }
+
+        return $q;
     }
 
     private function activity(string $kind, ?int $item, ?array $ids)

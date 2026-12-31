@@ -121,6 +121,15 @@ class ReportBuilder
             }
         }
 
+        // What stands on X and what has the colours change places; with two rows and no colours, the rows do.
+        if (! empty($c['swap'])) {
+            if ($out['col']) {
+                [$out['rows'][0], $out['col']] = [$out['col'], $out['rows'][0]];
+            } elseif (count($out['rows']) > 1) {
+                [$out['rows'][0], $out['rows'][1]] = [$out['rows'][1], $out['rows'][0]];
+            }
+        }
+
         return $out;
     }
 

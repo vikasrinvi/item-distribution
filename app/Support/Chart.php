@@ -158,7 +158,7 @@ class Chart
     {
         [$h, $body] = match ($this->kind) {
             'pie' => $this->pie(),
-            'line' => $this->line(),
+            'line' => $this->flip ? $this->lying() : $this->line(),
             'stacked' => $this->flip !== ! $this->time ? $this->bars(true) : $this->columns(true),
             default => $this->flip !== ($this->kind === 'bar') ? $this->bars(false) : $this->columns(false),
         };
@@ -379,6 +379,47 @@ class Chart
         [$room, $names] = $this->under($left, $base, $slot);
 
         return [$base + $room, $o.$dots.$names];
+    }
+
+    /** The line chart with its axes changed over: time or names run down, amounts to the right. */
+    protected function lying(): array
+    {
+        $left = $this->w < 800 ? 180 : 230;
+        $band = max(16, min(34, 900 / max(1, count($this->labels))));
+        $h = (int) (count($this->labels) * $band) + 34;
+        $pw = $this->w - $left - 60;
+        [$top, $ticks] = $this->scale($this->max());
+        $o = $dots = '';
+        foreach ($ticks as $t) {
+            $x = $left + $pw * $t / $top;
+            $o .= sprintf('<path d="M%.1f 0V%d" stroke="%s"/>', $x, $h - 28, $t == 0 ? self::SOFT : self::GRID).$this->text($x, $h - 8, self::short($t), 'middle');
+        }
+        foreach ($this->labels as $i => $l) {
+            $o .= $this->text($left - 10, ($i + .5) * $band + 5, $this->cut($l, $this->w < 800 ? 22 : 30), 'end', self::INK, $band < 20 ? 12 : 14);
+        }
+        foreach (array_values($this->series) as $s => $v) {
+            $pts = [];
+            foreach ($this->labels as $i => $_) {
+                [$x, $y] = [$left + $pw * max(0, (float) ($v[$i] ?? 0)) / $top, ($i + .5) * $band];
+                $pts[] = sprintf('%.1f %.1f', $x, $y);
+                $dots .= sprintf('<circle cx="%.1f" cy="%.1f" r="4" fill="%s" stroke="#fff" stroke-width="2" data-s="%d"/><circle cx="%1$.1f" cy="%2$.1f" r="11" fill="#fff" fill-opacity="0" data-tip="%5$s"/>', $x, $y, $this->colour($s), $s, e($this->tip($i, $s)));
+            }
+            $o .= sprintf('<path d="M%s" fill="none" stroke="%s" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" data-s="%d"/>', implode('L', $pts), $this->colour($s), $s);
+        }
+
+        return [$h, $o.$dots];
+    }
+
+    /** The same chart with X and Y changed over. A ring has no axes. */
+    public function turned(): ?static
+    {
+        if ($this->kind === 'pie') {
+            return null;
+        }
+        $c = clone $this;
+        $c->flip = ! $this->flip;
+
+        return $c;
     }
 
     /** A ring with at most seven parts; each part is named beside the ring with its value and share. */

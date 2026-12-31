@@ -9,6 +9,7 @@ use App\Models\StockCorrection;
 use App\Services\Exporter;
 use App\Services\StockService;
 use App\Services\Vouchers;
+use App\Support\Search;
 use App\Support\Table;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,11 +18,11 @@ class CorrectionController extends Controller
 {
     public function index(Request $request, StockService $stock, Exporter $exporter)
     {
-        $f = $request->validate(['vr' => 'nullable|string|max:30', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'item' => 'nullable|integer', 'status' => 'nullable|in:submitted,approved,rejected', 'format' => 'nullable|string']);
+        $f = $request->validate(['text' => 'nullable|string|max:100', 'per' => 'nullable|integer', 'vr' => 'nullable|string|max:30', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'item' => 'nullable|integer', 'status' => 'nullable|in:submitted,approved,rejected', 'format' => 'nullable|string']);
         $ids = $request->user()->itemIds();
         $q = StockCorrection::with('item', 'creator', 'approver')->when($ids !== null, fn ($q) => $q->whereIn('item_id', $ids))->when($f['vr'] ?? null, fn ($q, $v) => Vouchers::where($q, $v))
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('corrected_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('corrected_on', '<=', $v))
-            ->when($f['item'] ?? null, fn ($q, $v) => $q->where('item_id', $v))->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))->orderByDesc('corrected_on')->orderByDesc('id');
+            ->when($f['item'] ?? null, fn ($q, $v) => $q->where('item_id', $v))->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))->when($f['text'] ?? null, fn ($q, $v) => Search::in($q, $v, ['vr_no', 'reason'], ['item', 'creator'], 'corrected_on'))->orderByDesc('corrected_on')->orderByDesc('id');
         if ($format = $f['format'] ?? null) {
             $t = (new Table(__('Stock count'), '', 'stock-count'))->column('vr', __('VR no.'))->column('date', __('Date'), 'date')->column('item', __('Item'))->column('system', __('In the register'), 'qty')->column('counted', __('Counted'), 'qty')->column('diff', __('Difference'), 'qty')->column('reason', __('Reason'))->column('status', __('Status'));
             foreach ($q->get() as $c) {
@@ -32,7 +33,7 @@ class CorrectionController extends Controller
         }
 
         return view('stock.corrections', ['items' => Item::with('category')->visibleTo(auth()->user())->active()->where('is_stock_tracked', true)->get()->sortBy(fn ($i) => [$i->category->sort_order, $i->sort_order]),
-            'balances' => $stock->balances(), 'corrections' => $q->paginate(30)->withQueryString()]);
+            'balances' => $stock->balances(), 'corrections' => $q->paginate(Search::perPage(30))->withQueryString()]);
     }
 
     public function store(Request $request, StockService $stock)

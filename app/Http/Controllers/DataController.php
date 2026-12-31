@@ -19,6 +19,7 @@ use App\Services\Import\Templates;
 use App\Services\ReportService;
 use App\Services\SheetExporter;
 use App\Support\Table;
+use App\Support\Search;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\Writer\Xls;
@@ -139,7 +140,12 @@ class DataController extends Controller
         $show = $request->input('show', ($counts['error'] ?? 0) + ($counts['check'] ?? 0) ? 'check' : 'all');
         $rows = $batch->rows()->where('kind', '!=', 'rate')
             ->when($show === 'check', fn ($q) => $q->whereIn('level', ['check', 'error']))->when($show === 'fixed', fn ($q) => $q->where('level', 'fixed'))
-            ->orderByRaw("CASE level WHEN 'error' THEN 0 ELSE 1 END")->orderBy('id')->paginate(50)->withQueryString();
+            ->when((string) $request->input('text'), function ($q, $v) {
+                foreach (Search::words(mb_substr($v, 0, 100)) as $w) {
+                    $q->where(fn ($q) => array_map(fn ($x) => $q->orWhereRaw("payload like ? escape '!'", [$x]), [Search::like($w), Search::like(trim(json_encode($w), '"'))]));
+                }
+            })
+            ->orderByRaw("CASE level WHEN 'error' THEN 0 ELSE 1 END")->orderBy('id')->paginate(Search::perPage(50))->withQueryString();
 
         return view('data.review', ['batch' => $batch, 'rows' => $rows, 'counts' => $counts, 'show' => $show, 'items' => Item::whereNotNull('code')->get()->keyBy('code'),
             'selected' => $batch->rows()->where('kind', '!=', 'rate')->where('include', true)->where('level', '!=', 'error')->count(),

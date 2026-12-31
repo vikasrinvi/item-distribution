@@ -1,0 +1,1 @@
+<div class="textbox"><label for="q-{{ $loop->index ?? 'list' }}">{{ __('Search') }}</label><input id="q-{{ $loop->index ?? 'list' }}" type="search" name="text" value="{{ request('text') }}" maxlength="100" autocomplete="off" placeholder="{{ $hint ?? __('Name, item, VR no., remark or date') }}"></div>

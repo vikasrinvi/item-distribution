@@ -31,6 +31,7 @@ class BuilderController extends Controller
         $understood = null;
         if ($ask !== '') {
             ['config' => $config, 'words' => $understood] = (new Ask($request->user()))->read($ask);
+            $config = $request->only('chart', 'flip') + $config;
         }
         if ($ask === '' && (! $config || ! isset($config['rows']))) {
             if ($request->filled('saved')) {
@@ -45,6 +46,7 @@ class BuilderController extends Controller
         }
         // Ready-made and shared reports are for everyone who may see reports; own choices need the build permission.
         abort_if(isset($request->query()['rows']) && ! $request->user()->allows('reports.build') && ! $request->filled('format'), 403);
+        $config['swap'] = $request->boolean('swap');
         $run = $builder->run($config, $title ?? $request->input('title'));
         if ($request->input('format') === 'xlsx' || $request->input('format') === 'pdf') {
             return $exporter->respond($run['table'], $request->input('format'), $run['charts']);

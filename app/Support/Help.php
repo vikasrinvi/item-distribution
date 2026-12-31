@@ -16,7 +16,7 @@ class Help
         'start' => [null, null], 'login' => [null, null],
         'received' => ['receipts.create', 'receipts.create'], 'grid' => ['receipts.create', 'receipts.grid'], 'vr' => [null, 'find'],
         'sent' => ['issues.create', 'issues.create'], 'review' => ['issues.approve', 'issues.index'], 'dispatch' => ['dispatch.view', 'dispatch.index'],
-        'mistakes' => [null, 'mine'], 'stock' => ['stock.view', 'stock.index'], 'count' => ['stock.count', 'corrections.index'],
+        'mistakes' => [null, 'mine'], 'search' => [null, null], 'stock' => ['stock.view', 'stock.index'], 'count' => ['stock.count', 'corrections.index'],
         'dashboard' => ['reports.view', 'dashboard'], 'reports' => ['reports.view', 'reports'], 'sheet' => ['reports.view', 'reports.sheet'],
         'lists' => [['masters.items', 'masters.people', 'masters.dispatch', 'masters.departments'], null], 'rates' => ['masters.rates', 'prices.index'],
         'users' => ['users.manage', 'users.index'], 'log' => ['activity.view', 'activity'], 'data' => [['data.import', 'data.backup'], 'data.index'], 'messages' => [null, null],

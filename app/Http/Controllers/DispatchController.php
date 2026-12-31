@@ -8,6 +8,7 @@ use App\Models\Vehicle;
 use App\Services\Exporter;
 use App\Services\Vouchers;
 use App\Support\Fmt;
+use App\Support\Search;
 use App\Support\Table;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,10 +19,11 @@ class DispatchController extends Controller
 {
     public function index(Request $request, Exporter $exporter)
     {
-        $f = $request->validate(['vr' => 'nullable|string|max:30', 'status' => ['nullable', Rule::in([...Issue::DISPATCH, 'all'])], 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'vehicle' => 'nullable|integer', 'driver' => 'nullable|integer', 'format' => 'nullable|string']);
-        $status = $f['status'] ?? (empty($f['vr']) ? 'pending' : 'all');
+        $f = $request->validate(['text' => 'nullable|string|max:100', 'per' => 'nullable|integer', 'vr' => 'nullable|string|max:30', 'status' => ['nullable', Rule::in([...Issue::DISPATCH, 'all'])], 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'vehicle' => 'nullable|integer', 'driver' => 'nullable|integer', 'format' => 'nullable|string']);
+        $status = $f['status'] ?? (empty($f['vr']) && empty($f['text']) ? 'pending' : 'all');
         $base = Issue::visibleTo($request->user())->where('status', 'approved')->whereNotNull('dispatch_status')
-            ->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v));
+            ->when($f['from'] ?? null, fn ($q, $v) => $q->where('issued_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('issued_on', '<=', $v))
+            ->when($f['text'] ?? null, fn ($q, $v) => Search::in($q, $v, ['gate_pass_no', 'remark', 'delivery_note'], ['destination', 'requester', 'receiver', 'vehicle', 'driver'], 'issued_on', true, $request->user()->itemIds()));
         $counts = (clone $base)->groupBy('dispatch_status')->selectRaw('dispatch_status s, COUNT(*) n')->pluck('n', 's');
         $q = $base->with('lines.item', 'destination', 'receiver', 'vehicle', 'driver')
             ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
@@ -39,7 +41,7 @@ class DispatchController extends Controller
             return $exporter->respond($t, $format) ?? abort(404);
         }
 
-        return view('dispatch.index', ['issues' => $q->paginate(20)->withQueryString(), 'status' => $status, 'counts' => $counts,
+        return view('dispatch.index', ['issues' => $q->paginate(Search::perPage(20))->withQueryString(), 'status' => $status, 'counts' => $counts,
             'vehicles' => Vehicle::active()->orderBy('name_en')->get(), 'drivers' => Driver::active()->get()->sortBy('name')]);
     }
 

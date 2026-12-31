@@ -13,6 +13,7 @@ use App\Services\Vouchers;
 use App\Services\Import\Templates;
 use App\Services\StockService;
 use App\Support\Fmt;
+use App\Support\Search;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -25,18 +26,20 @@ class ReceiptController extends Controller
 
     public function index(Request $request, Exporter $exporter)
     {
-        $f = $request->validate(['vr' => 'nullable|string|max:30', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'item' => 'nullable|integer', 'supplier' => 'nullable|integer', 'missing' => 'nullable|boolean', 'format' => 'nullable|string']);
+        $f = $request->validate(['text' => 'nullable|string|max:100', 'type' => 'nullable|in:'.implode(',', Receipt::TYPES), 'status' => 'nullable|in:posted,cancelled', 'per' => 'nullable|integer', 'vr' => 'nullable|string|max:30', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'item' => 'nullable|integer', 'supplier' => 'nullable|integer', 'missing' => 'nullable|boolean', 'format' => 'nullable|string']);
         $ids = $request->user()->itemIds();
         $q = Receipt::visibleTo($request->user())->with(['lines' => fn ($l) => $l->when($ids !== null, fn ($l) => $l->whereIn('item_id', $ids))->with('item'), 'supplier', 'destination', 'creator'])
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('received_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('received_on', '<=', $v))
             ->when($f['supplier'] ?? null, fn ($q, $v) => $q->where('supplier_id', $v))->when($f['item'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => $l->where('item_id', $v)))
             ->when($f['vr'] ?? null, fn ($q, $v) => $q->whereHas('lines', fn ($l) => Vouchers::where($l, $v)))
+            ->when($f['type'] ?? null, fn ($q, $v) => $q->where('type', $v))->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
+            ->when($f['text'] ?? null, fn ($q, $v) => Search::in($q, $v, ['invoice_no', 'remark'], ['supplier', 'destination', 'creator'], 'received_on', true, $ids))
             ->when($f['missing'] ?? null, fn ($q) => $q->where('type', 'purchase')->where('status', 'posted')->whereNull('supplier_id'))
             ->orderByDesc('received_on')->orderByDesc('id');
         if ($format = $f['format'] ?? null) {
             $t = Templates::table('receipts')->column('vr', __('VR no.'))->column('status', __('Status'))->column('by', __('Entered by'));
             foreach ($q->get() as $r) {
-                foreach ($r->lines as $l) {
+                foreach (Search::lines($r->lines, $f['text'] ?? null) as $l) {
                     $t->row(['date' => $r->received_on, 'item' => $l->item->name, 'quantity' => $l->quantity, 'type' => __('receipt.'.$r->type), 'supplier' => $r->supplier?->name,
                         'destination' => $r->destination?->name, 'invoice' => $r->invoice_no, 'bill_date' => $r->bill_date, 'remark' => $l->remark ?: $r->remark, 'vr' => $l->vr_no, 'status' => Fmt::status($r->status), 'by' => $r->enteredBy()]);
                 }
@@ -45,7 +48,7 @@ class ReceiptController extends Controller
             return $exporter->respond($t, $format) ?? abort(404);
         }
 
-        return view('receipts.index', ['receipts' => $q->paginate(30)->withQueryString(), 'items' => Item::visibleTo($request->user())->orderBy('category_id')->orderBy('sort_order')->get(), 'suppliers' => Supplier::all()->sortBy('name')]);
+        return view('receipts.index', ['receipts' => $q->paginate(Search::perPage(30))->withQueryString(), 'items' => Item::visibleTo($request->user())->orderBy('category_id')->orderBy('sort_order')->get(), 'suppliers' => Supplier::all()->sortBy('name')]);
     }
 
     public function create()

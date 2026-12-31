@@ -859,5 +859,18 @@
  "The number of pieces went the other way: :c.": "पीस की संख्या उल्टी दिशा में गई: :c।",
  "No forecast for this choice: it needs three years of entries, and years that are alike enough.": "इस चुनाव के लिए अनुमान नहीं है: तीन साल की एंट्रियाँ और मिलते-जुलते साल चाहिए।",
  "Years without prices show no value.": "जिन सालों की कीमत नहीं है, उनका मूल्य नहीं दिखता।",
- "Dots that would cover each other stand slightly aside; the exact figures are in the tip.": "एक-दूसरे को ढकने वाले बिंदु थोड़ा हटाकर दिखाए गए हैं; सही संख्या बिंदु पर जाने से दिखती है।"
+ "Dots that would cover each other stand slightly aside; the exact figures are in the tip.": "एक-दूसरे को ढकने वाले बिंदु थोड़ा हटाकर दिखाए गए हैं; सही संख्या बिंदु पर जाने से दिखती है।",
+ "Name, item, VR no., remark or date": "नाम, सामान, वीआर नं., टिप्पणी या तारीख",
+ "Name, item or remark": "नाम, सामान या टिप्पणी",
+ ":a to :b of :n": ":n में से :a से :b",
+ "found for \":text\"": "\":text\" के लिए मिले",
+ "On one page:": "एक पेज पर:",
+ "few": "कम",
+ "Search in this table": "इस तालिका में खोजें",
+ "Filter by column": "कॉलम से छाँटें",
+ "Clear": "हटाएं",
+ ":n of :all rows": ":all में से :n पंक्तियाँ",
+ "Total of the rows shown": "दिख रही पंक्तियों का कुल",
+ "Excel and PDF hold all rows.": "Excel और PDF में सभी पंक्तियाँ होती हैं।",
+ "contains": "में हो"
 }

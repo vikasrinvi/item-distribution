@@ -12,6 +12,7 @@ use App\Models\StockCorrection;
 use App\Services\ReportBuilder;
 use App\Services\ReportService;
 use App\Services\StockService;
+use App\Support\Search;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
@@ -54,15 +55,16 @@ class HomeController extends Controller
 
     public function mine(Request $request)
     {
-        $f = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from']) + ['from' => null, 'to' => null];
+        $f = $request->validate(['text' => 'nullable|string|max:100', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from']) + ['text' => null, 'from' => null, 'to' => null];
 
-        return view('home.mine', ['entries' => $this->entries($request->user()->id, $f['from'] || $f['to'] ? 300 : 60, null, $f)]);
+        return view('home.mine', ['entries' => $this->entries($request->user()->id, $f['from'] || $f['to'] || $f['text'] ? 300 : 60, null, $f)]);
     }
 
     /** Receipts and issues together, newest first. */
-    private function entries(?int $userId, int $n, ?\App\Models\User $me = null, array $f = ['from' => null, 'to' => null])
+    private function entries(?int $userId, int $n, ?\App\Models\User $me = null, array $f = ['text' => null, 'from' => null, 'to' => null])
     {
-        $mine = fn ($q, string $day) => $q->when($userId, fn ($q) => $q->where('created_by', $userId))->when($f['from'], fn ($q, $v) => $q->where($day, '>=', $v))->when($f['to'], fn ($q, $v) => $q->where($day, '<=', $v))->latest('created_at')->latest('id')->limit($n)->get();
+        $mine = fn ($q, string $day) => $q->when($userId, fn ($q) => $q->where('created_by', $userId))->when($f['from'], fn ($q, $v) => $q->where($day, '>=', $v))->when($f['to'], fn ($q, $v) => $q->where($day, '<=', $v))
+            ->when($f['text'], fn ($q, $v) => $day === 'issued_on' ? Search::in($q, $v, ['gate_pass_no', 'remark'], ['destination', 'requester', 'receiver'], $day, true) : Search::in($q, $v, ['invoice_no', 'remark'], ['supplier', 'destination'], $day, true))->latest('created_at')->latest('id')->limit($n)->get();
 
         return $mine(Receipt::visibleTo($me)->with('lines.item', 'supplier', 'destination'), 'received_on')->map(fn ($r) => ['in' => true, 'doc' => $r])
             ->concat($mine(Issue::visibleTo($me)->with('lines.item', 'destination'), 'issued_on')->map(fn ($i) => ['in' => false, 'doc' => $i]))

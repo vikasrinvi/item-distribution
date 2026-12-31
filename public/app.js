@@ -109,6 +109,93 @@
     });
   }
 
+  // Any chart can be turned after it is drawn; the other drawing is already on the page
+  $$('[data-turn]').forEach(b => {
+    b.hidden = !!document.querySelector('.tools'); // the report builder has one button for all its charts
+    b.addEventListener('click', () => $$('.plot', b.closest('.chart')).forEach(p => { p.hidden = !p.hidden; }));
+  });
+
+  // Tables that are on the page as a whole: search, a filter for each column, and sorting by the heading
+  const W = JSON.parse(document.body.dataset.words || '{}');
+  $$('table[data-table]').forEach(t => {
+    const mode = t.dataset.table, body = t.tBodies[0], head = t.tHead && mode !== 'search' ? t.tHead.rows[0] : null;
+    if (!body) return;
+    const all = Array.from(body.rows), isGroup = r => r.classList.contains('group'), isTotal = r => r.classList.contains('total'), data = all.filter(r => !isGroup(r) && !isTotal(r));
+    if (data.length < 2) return;
+    const text = c => (c.dataset.full || c.textContent).trim(), low = s => s.toLowerCase().normalize('NFC');
+    const num = s => { const n = s.replace(/[,%\s]/g, '').replace('−', '-'); return n !== '' && !isNaN(n) ? +n : null; };
+    const key = s => { const d = s.match(/^(\d\d)-(\d\d)-(\d{4})/); return d ? +(d[3] + d[2] + d[1]) : num(s); };
+    const full = new Map(data.map(r => [r, low(Array.from(r.cells).map(text).join(' '))]));
+    const sheet = t.closest('.scroll') || t, bar = document.createElement('div'); bar.className = 'finder';
+    const box = document.createElement('input'), info = document.createElement('span'), clear = document.createElement('button');
+    box.type = 'search'; box.placeholder = W.search; box.setAttribute('aria-label', W.search); info.className = 'hint'; info.setAttribute('role', 'status'); clear.type = 'button'; clear.className = 'btn small'; clear.textContent = W.clear; clear.hidden = true;
+    bar.append(box); let by = [], sorted = null;
+    // Totals that really are the sum of the rows can be worked out again for the rows shown
+    const totals = mode === 'keep' || !head ? [] : all.filter(isTotal).map(row => {
+      const cells = Array.from(row.cells), was = cells.map(c => c.textContent);
+      // A total may count only some rows, for instance those in square feet: it then names their unit
+      const tags = cells.map((c, i) => [i, text(c)]).filter(([i, x]) => x && num(x) === null && data.some(r => r.cells[i] && text(r.cells[i]) === x));
+      const rows = data.filter(r => tags.every(([i, x]) => text(r.cells[i]) === x)), add = (i, some) => some.reduce((n, r) => n + (r.cells[i] ? num(text(r.cells[i])) || 0 : 0), 0);
+      const sums = cells.map((c, i) => { const n = num(text(c)); return n !== null && c.classList.contains('n') && Math.abs(add(i, rows) - n) < Math.max(1, rows.length * .006); });
+      return { row, was, sums, show: on => {
+        const some = rows.filter(r => !r.hidden); row.hidden = on && (!some.length || !sums.some(Boolean));
+        cells.forEach((c, i) => { c.textContent = !on || tags.some(t => t[0] === i) ? was[i] : sums[i] ? fmt(add(i, some)) : was[i].trim() && num(was[i]) === null ? W.sum : ''; });
+      } };
+    });
+    const none = document.createElement('p'); none.className = 'empty'; none.textContent = W.none; none.hidden = true; sheet.append(none);
+    const run = () => {
+      const words = low(box.value).split(/\s+/).filter(Boolean), cols = by.map((f, i) => [i, f.tagName === 'SELECT' ? f.value : low(f.value.trim()), f.tagName === 'SELECT']).filter(f => f[1] !== '');
+      const on = words.length > 0 || cols.length > 0; let n = 0;
+      data.forEach(r => {
+        const ok = words.every(w => full.get(r).includes(w)) && cols.every(([i, v, same]) => { const x = r.cells[i] ? text(r.cells[i]) : ''; return same ? x === v : test(x, v); });
+        r.hidden = !ok; if (ok) n++;
+      });
+      const order = Array.from(body.rows); let g = null, any = false;
+      order.forEach(r => { if (isGroup(r)) { if (g) g.hidden = on && !any; g = r; any = false; } else if (isTotal(r)) r.hidden = on; else if (!r.hidden) any = true; });
+      if (g) g.hidden = on && !any;
+      totals.forEach(x => x.show(on));
+      data.forEach(r => Array.from(r.cells).forEach(c => { if (c.dataset.full) c.textContent = on || sorted ? c.dataset.full : ''; }));
+      none.hidden = n > 0; clear.hidden = !on && !sorted;
+      info.textContent = on ? W.count.replace(':n', fmt(n)).replace(':all', fmt(data.length)) + (document.querySelector('.head a[href*="format=xlsx"]') ? '. ' + W.whole : '') : '';
+    };
+    // In a column of numbers or dates ">500" and "<100" work as well
+    const test = (x, v) => { const m = v.match(/^([<>]=?)\s*(.+)$/), a = m && key(x), b = m && key(m[2]); if (m) return a !== null && b !== null && (m[1][0] === '>' ? a > b : a < b) || (m[1][1] === '=' && a === b && a !== null); return low(x).includes(v) || (num(v) !== null && String(num(x)).includes(v)); };
+    let wait; const soon = () => { clearTimeout(wait); wait = setTimeout(run, 120); };
+    box.addEventListener('input', soon);
+    const noSend = e => { if (e.key === 'Enter') { e.preventDefault(); run(); } };
+    box.addEventListener('keydown', noSend);
+    if (head) {
+      const row = document.createElement('tr'); row.className = 'by'; row.hidden = true;
+      by = Array.from(head.cells).map((h, i) => {
+        const th = document.createElement('th'), v = new Set(data.map(r => r.cells[i] ? text(r.cells[i]) : '').filter(Boolean)); let f;
+        if (h.textContent.trim() && !h.classList.contains('n') && v.size > 1 && v.size <= 25 && v.size < data.length) {
+          f = document.createElement('select'); f.append(new Option(W.all, '')); Array.from(v).sort((a, b) => (key(a) || 0) - (key(b) || 0) || a.localeCompare(b)).forEach(x => f.append(new Option(x, x))); f.addEventListener('change', run);
+        } else { f = document.createElement('input'); f.type = 'text'; f.placeholder = h.classList.contains('n') ? '>100' : W.contains; f.addEventListener('input', soon); f.addEventListener('keydown', noSend); if (!v.size) f.hidden = true; }
+        f.setAttribute('aria-label', W.filter + ': ' + h.textContent.trim()); th.append(f); row.append(th); return f;
+      });
+      t.tHead.append(row);
+      const open = document.createElement('button'); open.type = 'button'; open.className = 'btn small'; open.textContent = W.filter; open.setAttribute('aria-expanded', 'false');
+      open.addEventListener('click', () => { row.hidden = !row.hidden; open.setAttribute('aria-expanded', !row.hidden); if (!row.hidden) by.find(f => !f.hidden).focus(); });
+      bar.append(open);
+      if (mode !== 'keep') Array.from(head.cells).forEach((h, i) => {
+        if (!h.textContent.trim()) return;
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'sort'; b.append(...h.childNodes); h.append(b);
+        b.addEventListener('click', () => {
+          const dir = sorted && sorted.i === i ? (sorted.dir === 1 ? -1 : 0) : 1;
+          Array.from(head.cells).forEach(x => x.removeAttribute('aria-sort'));
+          sorted = dir ? { i, dir } : null; if (dir) h.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
+          // Each group is sorted by itself; headings and totals keep their place
+          let part = []; const out = [], cmp = (x, y) => { const p = x.cells[i] ? text(x.cells[i]) : '', q = y.cells[i] ? text(y.cells[i]) : ''; if (!p || !q) return !p - !q; const a = key(p), c = key(q); return dir * (a !== null && c !== null ? a - c : p.localeCompare(q)); };
+          const put = () => { out.push(...(dir ? part.slice().sort(cmp) : part)); part = []; };
+          all.forEach(r => { if (isGroup(r) || isTotal(r)) { put(); out.push(r); } else part.push(r); }); put();
+          body.append(...out); run();
+        });
+      });
+    }
+    clear.addEventListener('click', () => { box.value = ''; by.forEach(f => { f.value = ''; }); if (sorted) { sorted = null; Array.from(head.cells).forEach(x => x.removeAttribute('aria-sort')); body.append(...all); } run(); });
+    bar.append(clear, info); sheet.before(bar);
+  });
+
   // Words in the guide
   const hq = document.querySelector('[data-helpfind]');
   if (hq) hq.addEventListener('input', () => {

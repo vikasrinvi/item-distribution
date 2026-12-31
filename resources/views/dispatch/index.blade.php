@@ -3,6 +3,7 @@
 <div class="head"><h1>{{ __('Dispatch and delivery') }}</h1>@include('partials.download')</div>
 <div class="tabs">@foreach([...\App\Models\Issue::DISPATCH, 'all'] as $s)<a href="{{ route('dispatch.index', ['status' => $s] + request()->except('page')) }}" @class(['on' => $s === $status])>{{ $s === 'all' ? __('All') : __("dispatch.$s") }} {{ $s === 'all' ? $counts->sum() : ($counts[$s] ?? 0) }}</a>@endforeach</div>
 <form class="filters"><input type="hidden" name="status" value="{{ $status }}">
+  @include('partials.search')
   <div class="vrbox"><label for="vr">{{ __('VR no.') }}</label><input id="vr" name="vr" value="{{ request('vr') }}" maxlength="30" autocomplete="off" placeholder="{{ \App\Services\Vouchers::series('out', now()->toDateString()) }}-15"></div>
   @include('partials.dates')
   @foreach(['vehicle' => [__('Vehicle'), $vehicles], 'driver' => [__('Driver'), $drivers]] as $n => [$l, $os])<div><label for="f{{ $n }}">{{ $l }}</label><select id="f{{ $n }}" name="{{ $n }}"><option value="">{{ __('All') }}</option>@foreach($os as $o)<option value="{{ $o->id }}" @selected(request($n) == $o->id)>{{ $o->name }}</option>@endforeach</select></div>@endforeach
@@ -26,5 +27,5 @@
   <a class="btn small" href="{{ route('issues.gatepass', $i) }}" target="_blank">{{ __('Print gate pass') }}</a></div>@endif
 </article>
 @empty<p class="sheet empty">{{ $status === 'pending' ? __('No goods are waiting for dispatch.') : __('No entries found.') }}</p>@endforelse
-{{ $issues->links() }}
+@include('partials.count', ['of' => $issues])
 </x-layout>

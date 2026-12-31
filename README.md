@@ -51,6 +51,7 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
 - **Goods received > Only where the party is missing** lists old entries without a party.
 - **Dashboard** shows findings in plain sentences, a forecast with its tested error, main goods, places, stock that runs out, and unusual entries. It is all worked out on this computer; the methods are named at the foot of the page.
 - **Ask your data** understands names from the lists and words for time, place and order, in English and Hindi. It is not an internet AI.
+- Every list can be searched and filtered. Lists of entries search on the server; reports, stock and name lists search, filter by column and sort in the browser.
 - **Report builder** compares several chosen items in their own colours. Rupees and pieces get a chart each. X and Y axis can be switched.
 - Entries are made in this order: financial year, department, items, date, quantity.
 - **No approval step**: goods sent and stock counts change the stock as soon as they are saved. **Settings > Approval** switches the step with a second person on again.

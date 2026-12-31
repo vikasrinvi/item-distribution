@@ -30,7 +30,7 @@
 </div>
 @can('stock.view')<section>
   <h2 style="margin-bottom:10px">{{ __('Current stock') }}</h2>
-  <div class="scroll"><table><tbody>@foreach($items as $i)<tr><td>@can('reports.view')<a href="{{ route('stock.show', $i) }}">{{ $i->name }}</a>@else{{ $i->name }}@endcan</td>
+  <div class="scroll"><table data-table="search"><tbody>@foreach($items as $i)<tr><td>@can('reports.view')<a href="{{ route('stock.show', $i) }}">{{ $i->name }}</a>@else{{ $i->name }}@endcan</td>
     <td class="n {{ $i->minimum_stock && ($balances[$i->id] ?? 0) < $i->minimum_stock ? 'low' : '' }}">@qty($balances[$i->id] ?? 0)</td></tr>@endforeach</tbody></table></div>
 </section>@endcan
 </div>

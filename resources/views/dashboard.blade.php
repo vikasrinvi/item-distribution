@@ -36,8 +36,8 @@
 @else<p class="sheet hint">{{ __('No forecast for this choice: it needs three years of entries, and years that are alike enough.') }}</p>@endif
 
 <div class="pair">
-@if($x['years'])<section class="chart"><h2>{{ __('Year by year') }}</h2><p class="hint">{{ $a->running() || $years->first()->id !== $fy->id ? __('The newest year is not over yet, so its bar will still grow.') : '' }} @if($x['weave']['free']){{ __('Years without prices show no value.') }}@endif</p><div class="plot">{!! $x['years']->svg() !!}</div></section>@endif
-@if($x['largest'])<section class="chart"><h2>{{ __('Where the goods went in :year', ['year' => $fy->name]) }}</h2><p class="hint">{{ __('The eight places with the largest amount.') }}</p><div class="plot">{!! $x['largest']->svg() !!}</div></section>@endif
+@if($x['years'])<section class="chart"><h2>{{ __('Year by year') }}</h2><p class="hint">{{ $a->running() || $years->first()->id !== $fy->id ? __('The newest year is not over yet, so its bar will still grow.') : '' }} @if($x['weave']['free']){{ __('Years without prices show no value.') }}@endif</p>@include('partials.chart', ['chart' => $x['years'], 'bare' => true])</section>@endif
+@if($x['largest'])<section class="chart"><h2>{{ __('Where the goods went in :year', ['year' => $fy->name]) }}</h2><p class="hint">{{ __('The eight places with the largest amount.') }}</p>@include('partials.chart', ['chart' => $x['largest'], 'bare' => true])</section>@endif
 </div>
 
 <div class="pair wide-left">
@@ -54,7 +54,7 @@
   <p class="hint">{{ __('Regular: 6 or more gate passes in the last 12 months. Now and then: 1 to 5. New: first time in the last 12 months. Quiet: nothing in the last 12 months.') }} {{ __('Dots that would cover each other stand slightly aside; the exact figures are in the tip.') }}</p></section>@endif
 
 @if($x['stock'])<section class="chart"><h2>{{ __('How long the stock will last') }}</h2><p class="hint">{{ __('Expected need is the average of the same months in the last two years, so winter goods are counted for winter.') }}</p>
-  <div class="scroll"><table class="last"><thead><tr><th>{{ __('Item') }}</th><th class="n">{{ __('In stock now') }}</th><th class="n">{{ __('Expected need, 12 months') }}</th><th>{{ __('Runs out around') }}</th><th>{{ __('Advice') }}</th></tr></thead><tbody>
+  <div class="scroll"><table class="last" data-table><thead><tr><th>{{ __('Item') }}</th><th class="n">{{ __('In stock now') }}</th><th class="n">{{ __('Expected need, 12 months') }}</th><th>{{ __('Runs out around') }}</th><th>{{ __('Advice') }}</th></tr></thead><tbody>
   @foreach($x['stock'] as $r)<tr data-tip="{{ $r['tip'] }}"><td>{{ $r['item']->name }}</td><td class="n">@qty($r['have'])</td><td class="n">{{ $r['use'] > 0 ? \App\Support\Fmt::qty(round($r['use'])) : '–' }}</td><td class="nw">{{ $r['until'] ?? '–' }}</td><td><span class="state {{ $r['state'] }}">{{ __("stockstate.{$r['state']}") }}</span></td></tr>@endforeach</tbody></table></div></section>@endif
 
 <div class="pair">

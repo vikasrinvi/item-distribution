@@ -34,10 +34,10 @@
 <section class="stack">
   <p class="hint">{{ $table->subtitle }}</p>
   @if($insights)<div class="says plain"><h2>{{ __('In short') }}</h2><p>{{ implode(' ', $insights) }}</p></div>@endif
-  @if($can)@php($link = fn (array $x) => route('builder', array_filter(array_merge(array_diff_key($config, $config['fy'] ? ['from' => 1, 'to' => 1] : []), $x))))
+  @php($link = fn (array $x) => request()->fullUrlWithQuery($x + ['format' => null, 'page' => null]))
   <div class="tools" role="group" aria-label="{{ __('Chart') }}">@foreach(\App\Services\ReportBuilder::CHARTS as $k)<a href="{{ $link(['chart' => $k]) }}" @class(['on' => $config['chart'] === $k]) @if($config['chart'] === $k) aria-current="true" @endif>{{ __("chart.$k") }}</a>@endforeach
-  @if(in_array($config['chart'], ['bar', 'stacked'], true))<a class="turn" href="{{ $link(['flip' => ! $config['flip']]) }}">⇄ {{ __('Switch X and Y axis') }}</a>@endif
-  @if($config['col'] && count($config['rows']) === 1)<a class="turn" href="{{ $link(['rows' => [$config['col']], 'col' => $config['rows'][0]]) }}">{{ __('Swap :a and :b', ['a' => $dimensions[$config['rows'][0]], 'b' => $dimensions[$config['col']]]) }}</a>@endif</div>@endif
+  @if(! in_array($config['chart'], ['none', 'pie'], true))<a class="turn" href="{{ $link(['flip' => $config['flip'] ? 0 : 1]) }}">⇄ {{ __('Switch X and Y axis') }}</a>@endif
+  @if($config['col'] || count($config['rows']) > 1)<a class="turn" href="{{ $link(['swap' => request()->boolean('swap') ? 0 : 1]) }}">{{ __('Swap :a and :b', ['a' => $dimensions[$config['rows'][0]], 'b' => $dimensions[$config['col'] ?? $config['rows'][1]]]) }}</a>@endif</div>
   @if($charts)<div @class(['many' => count($charts) > 1 && $config['chart'] === 'small', 'stack' => true])>@foreach($charts as $chart)@include('partials.chart')@endforeach</div>@endif
   @include('partials.datatable')
 </section>
