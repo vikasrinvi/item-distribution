@@ -2,12 +2,12 @@
 import re
 from dataclasses import asdict, dataclass, field
 
-from . import check, guide, sheet, intent, suggest, talk, topics, when
+from . import check, guide, plan, sheet, intent, suggest, talk, topics, when
 from .names import ALSO, Names
 from .words import canon, fold, tokens
 
 GROUPS = {"place", "item", "category", "department", "supplier", "person", "vehicle", "driver", "user", "district", "month", "year", "day", "quarter", "week"}
-GOES_ON = {"total", "list", "rank", "trend", "stock", "count", "missing", "share", "average", "compare", "change", "why", "when", "entries", "biggest", "price", "profile", "outlook"}
+GOES_ON = {"total", "list", "rank", "trend", "stock", "count", "missing", "share", "average", "compare", "change", "why", "when", "entries", "biggest", "price", "profile", "outlook", "plan"}
 TIME = {"month", "year", "day", "quarter", "week"}
 FOLLOW = re.compile(r"^\s*(and|also|only|what about|how about|same|but|then|aur|or|bhi|sirf|bas|और|सिर्फ|बस|फिर|भी)\b", re.I)
 
@@ -57,10 +57,12 @@ class Mind:
         # "Where?" after the check means the place in the sheet
         again = bool(state) and state["kind"] == "check" and len(tokens(question)) < 9 and bool(re.search(sheet.WHERE, low_) or sheet.asked(low_)) and not re.search(r"\b(?:give|donate|upload|replace)\b", low_)
         checking = again or check.wanted(low_)
-        if not checking and (t := topics.both(question)):
+        # The same for "minimum stock" and "forecast", which are topics too: figures are wanted here
+        planning = not checking and (plan.levels(low_) or plan.wanted(low_, False))
+        if not checking and not planning and (t := topics.both(question)):
             return Plan(kind="topic", text=question, extra={"topic": t[0], "all": t})
         named = lambda: any(isinstance(t, dict) and "names" in t for t in self.names.find(tokens(question)))
-        if not checking and (t := topics.find(question, named, self.words)):
+        if not checking and not planning and (t := topics.find(question, named, self.words)):
             return Plan(kind="topic", text=question, extra={"topic": t})
         raw = tokens(question)
         toks, times = when.find(raw, self.data.today)
@@ -89,8 +91,15 @@ class Mind:
                 p.where = state["where"]
             return p
 
-        # ---------- what could be given next ----------
+        # ---------- month by month: what will be needed, how much to keep ----------
         future = any(t["from"] and t["from"] > self.data.today for t in times)
+        ahead = future or any(t["size"] == "month" or t["to"] and t["to"] > self.data.today for t in times) and not re.search(r"\b(?:last|did|was|were|pichhl\w*|pichl\w*)\b|पिछल", low)
+        if planning or plan.levels(low_, "item" in p.where) or plan.wanted(low_, ahead):
+            p.kind, p.order, p.than, p.limit, p.unknown = "plan", None, None, None, []
+            p.extra = {"levels": 1} if plan.levels(low_, "item" in p.where) else {}
+            return p
+
+        # ---------- what could be given next ----------
         if suggest.wanted(low, future):
             p.kind = "suggest"
             p.group = "item" if "place" in p.where or not re.search(suggest.PLACE, low) and re.search(suggest.ASK, low) else "place"

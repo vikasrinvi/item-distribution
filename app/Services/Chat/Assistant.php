@@ -136,7 +136,7 @@ class Assistant
             }
             $rows[] = ['cells' => $sum, 'total' => true, 'url' => null];
         }
-        $out = ['open' => $open, 'title' => $t ? ($t['title'] ?: __('Result')) : null, 'chart' => $c ? view('partials.chart', ['chart' => $chart, 'bare' => true])->render() : null, 'links' => array_values(array_filter($links)),
+        $out = ['open' => $open, 'wide' => ! empty($t['open']), 'title' => $t ? ($t['title'] ?: __('Result')) : null, 'chart' => $c ? view('partials.chart', ['chart' => $chart, 'bare' => true])->render() : null, 'links' => array_values(array_filter($links)),
             'table' => $t ? ['heads' => array_map(fn ($c) => [$c[0], in_array($c[1], ['qty', 'money'], true)], $t['columns']), 'rows' => $rows, 'more' => $t['more'] + max(0, count($t['rows']) - 100), 'notes' => []] : null];
 
         return $t || $c || $out['links'] ? [$out] : [];

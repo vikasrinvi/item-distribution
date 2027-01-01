@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from . import check, suggest, talk, topics, when
+from . import check, plan, suggest, talk, topics, when
 from .names import Names
 from .words import fold, tokens
 
@@ -187,7 +187,7 @@ class Answer:
         if p.measure == "value" and not self.info.get("values"):
             self.out["denied"] = True
             return self.say(self.t("You do not have the permission to see values in rupees.", "आपको रुपये में मूल्य देखने की अनुमति नहीं है।"))
-        if p.kind in ("stock",) and not self.d.has("stock") or p.kind in ("outlook", "summary") and not self.info.get("reports"):
+        if p.kind in ("stock",) and not self.d.has("stock") or p.kind in ("outlook", "summary", "plan") and not self.info.get("reports"):
             self.out["denied"] = True
             return self.say(self.t("You do not have the permission to see this.", "आपको यह देखने की अनुमति नहीं है।"))
         out = getattr(self, "do_" + p.kind)(p)
@@ -972,6 +972,9 @@ class Answer:
         self.chart("column", label, [y for y, _ in years], {label: [n for _, n in years]}, False, True)
         len(rows) > 1 and self.table(self.head(p), [(WORD[other][self.hi], "text"), (label, "qty")], [(self.name(other, x), n) for x, n in rows])
         return self.say(*lines)
+
+    def do_plan(self, p):
+        return plan.run(self, p)
 
     def do_check(self, p):
         return check.run(self, p)

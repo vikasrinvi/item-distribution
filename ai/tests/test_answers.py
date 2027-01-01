@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(HERE), HERE]
 from register import TODAY, tables  # noqa: E402
 from sevarth.answer import Answer  # noqa: E402
+from sevarth import plan  # noqa: E402
 from sevarth.data import Data  # noqa: E402
 from sevarth.think import Mind  # noqa: E402
 
@@ -53,6 +54,30 @@ class Questions(unittest.TestCase):
     def ask(self, q, state=None):
         p = self.mind.read(q, state)
         return p, Answer(self.data, self.mind, "hi" if re.search("[\u0900-\u097f]", q) else "en").run(p)
+
+    def test_levels_for_each_month_come_from_earlier_years(self):
+        rows = [("Coat", "2024-01", 100), ("Coat", "2025-01", 300), ("Coat", "2026-01", 200), ("Coat", "2024-02", 80), ("Coat", "2025-02", 20), ("Coat", "2026-02", 50)]
+
+        class Few:
+            def rows(self, sql, a=()):
+                return [], rows
+        h = plan.Months(Few(), "2027-01-01")
+        jan, feb = plan.no("2027-01"), plan.no("2027-02")
+        self.assertEqual([200, 300, 100], h.past("Coat", jan, h.now))
+        self.assertAlmostEqual((200 * 3 + 300 * 2 + 100) / 6, h.usual("Coat", jan, h.now))
+        self.assertEqual(300, h.least("Coat", jan, h.now))
+        self.assertEqual(150, h.least("Coat", feb, h.now))      # half of January
+        self.assertAlmostEqual(300 + (50 * 3 + 20 * 2 + 80) / 6, h.most("Coat", jan, h.now))
+        self.assertEqual([300, 100], h.past("Coat", jan, plan.no("2026-01")))      # the test on the past knows only what was known then
+
+    def test_levels_and_forecast_answer_for_each_month(self):
+        p, a = self.ask("minimum and maximum stock of sari for each month this year")
+        self.assertEqual(("plan", 12), (p.kind, len(a["value"])))
+        self.assertTrue(all(lo <= hi for _, lo, hi in a["value"]))
+        p, a = self.ask("and coat?", p.state())
+        self.assertEqual(("plan", ["Coat"]), (p.kind, p.where["item"]))
+        p, a = self.ask("forecast of saris for next 6 months")
+        self.assertEqual(6, len(a["value"]))
 
     def test_every_question_of_the_list(self):
         db = sqlite3.connect(":memory:")

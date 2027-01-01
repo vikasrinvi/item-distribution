@@ -80,7 +80,7 @@ hi: अच्छी आदत: जल्दी निकलने वाला �
 
 == minimum help:lists
 ask: minimum stock; minimum; reorder level; न्यूनतम स्टॉक
-en: The **minimum** is the smallest quantity you always want to have of an item. It is set at the item in Master data. When the stock is below it, the figure turns red and the item shows up when you ask what is low.
+en: The **minimum** is the smallest quantity you always want to have of an item. It is set at the item in Master data. When the stock is below it, the figure turns red and the item shows up when you ask what is low. I can work out a good figure from earlier years: ask "minimum and maximum stock of sari for each month".
 hi: **न्यूनतम** यानी किसी सामान की वह सबसे कम संख्या जो हमेशा रहनी चाहिए। इसे मास्टर डाटा में सामान के साथ भरते हैं। स्टॉक इससे कम होने पर संख्या लाल दिखती है।
 next: show low stock items | कौन सा सामान कम है
 
