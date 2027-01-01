@@ -2,7 +2,7 @@
 import re
 from dataclasses import asdict, dataclass, field
 
-from . import ahead, check, guide, sheet, intent, suggest, talk, topics, when
+from . import ahead, check, guide, person, sheet, intent, suggest, talk, topics, when
 from .names import ALSO, Names
 from .words import canon, fold, tokens
 
@@ -52,6 +52,8 @@ class Mind:
         # "Tell me more" and "yes" go on with the topic just explained: how it is done, step by step
         if state and state["kind"] == "topic" and re.fullmatch(r"\W*(?:yes|yeah|ok|haan|han|ha|ji|sure|more|tell me more|more details?|explain more|go on|and|how|how to use it|how to do it|how do i do it|show me how|aur|aur batao|aur bataiye|kaise|kaise kare|kaise karein|हां|हाँ|जी|और|और बताओ|और बताइए|कैसे|कैसे करें)(?: please)?\W*", fold(question)):
             return Plan(kind="topic", text=question, extra={"topic": state["extra"]["topic"], "more": 1})
+        if (k := person.find(fold(question))):
+            return Plan(kind="me", text=question, times=when.find(tokens(question), self.data.today)[1], extra={"ask": k, "low": fold(question)})
         # Looked at first: "any mistakes in the entries?" also has the words of a piece of advice
         low_ = fold(question)
         # "Where?" after the check means the place in the sheet

@@ -1,0 +1,49 @@
+# Questions offered as buttons when a question was not understood. English | Hindi, one in each line.
+# {item} and {place} are filled with a name from the question, or one that is often used.
+# * at the start: shown when nothing comes near. Every line is tested, and one the user may not ask is left out.
+# After "#": more words by which the line is found.
+* How many {item} are in stock? | {item} कितना स्टॉक में है? # left remaining available quantity bacha balance godown
+* What should we buy now? | अभी क्या क्या मंगाना है? # order purchase need require kharid
+* Which place got the most this year? | इस साल सबसे ज्यादा किस जगह गया? # top biggest village donation
+* Give me a summary of this year | इस साल का सारांश दो # report overview total year
+* What can you do? | तुम क्या कर सकते हो? # help ask use features
+How many {item} did we give this year? | इस साल कितनी {item} दी? # donate distribute total sent
+How many {item} did we receive this year? | इस साल कितनी {item} आई? # came purchase bought
+What did {place} get this year? | इस साल {place} को क्या मिला? # donation village give sent
+When did {place} last get something? | {place} को आखिरी बार कब मिला? # last visit date
+Show the last 5 donations | आखिरी 5 दान दिखाओ # recent latest new entries
+Which places got nothing this year? | इस साल किन जगहों को कुछ नहीं मिला? # missing left out forgotten
+Where can we donate next month? | अगले महीने कहां दान कर सकते हैं? # suggest place camp village where
+When will {item} finish? | {item} का स्टॉक कब खत्म होगा? # last end run out empty
+Is our stock enough for next month? | क्या अगले महीने के लिए स्टॉक काफी है? # sufficient
+Minimum and maximum stock of {item} for each month | {item} का हर महीने का न्यूनतम और अधिकतम स्टॉक # level limit keep hold
+Forecast of {item} for next 6 months | अगले 6 महीने का {item} का अनुमान # future predict demand
+Budget for next year | अगले साल का बजट # money cost amount expense rupees plan
+What is the value of goods given this year? | इस साल कितने रुपये का दान हुआ? # money rupees amount worth cost
+What is the price of {item}? | {item} की कीमत क्या है? # rate cost mrp rupees
+What is the value of the stock? | स्टॉक की कीमत कितनी है? # money worth rupees
+Compare this year with last year | इस साल और पिछले साल की तुलना करो # difference better growth increase
+Goods given month by month this year | इस साल महीने के हिसाब से दान # monthly trend chart graph
+Which item was given the most? | सबसे ज्यादा कौन सा सामान दिया? # top popular
+Who received the most goods? | सबसे ज्यादा सामान किसने लिया? # person people name taken
+Which goods are low? | कौन सा सामान कम है? # short empty shortage
+Is there any mismatch in the data? | क्या डेटा में कोई गड़बड़ी है? # wrong error problem mistake check issue difference
+Show drafts | ड्राफ्ट दिखाओ # unfinished pending incomplete saved
+What is new today? | आज क्या हुआ? # today news update happening
+Who entered the most entries? | सबसे ज्यादा एंट्री किसने की? # employee staff worker works user operator
+Who am I? | मैं कौन हूं? # me my name profile user
+What can I do here? | मैं यहां क्या क्या कर सकता हूं? # my rights role permission access allowed
+My last entries | मेरी आखिरी एंट्री # my work me made
+Who is the admin? | एडमिन कौन है? # user manager contact owner responsible
+How do I enter goods received? | आया सामान कैसे भरें? # add new stock entry fill in create
+How do I enter goods sent? | भेजा सामान कैसे भरें? # donation dispatch new entry fill out create
+How do I correct a wrong entry? | गलत एंट्री कैसे ठीक करें? # change edit delete mistake cancel
+How do I print a gate pass? | गेट पास कैसे प्रिंट करें? # paper slip
+How do I change my password? | पासवर्ड कैसे बदलें? # login pin forgot sign
+How do I make a backup? | बैकअप कैसे बनाएं? # save copy safe restore
+What is a gate pass? | गेट पास क्या है? # meaning slip
+What is a VR number? | VR नंबर क्या है? # meaning voucher code
+What is opening stock? | शुरुआती स्टॉक क्या है? # meaning carry forward
+What makes you better than the Excel sheet? | एक्सेल से बेहतर क्यों है? # benefit advantage why software
+Tips for a donation camp | दान शिविर की सलाह दो # advice plan organise event
+How do you calculate min and max? | न्यूनतम और अधिकतम कैसे निकालते हैं? # formula method logic

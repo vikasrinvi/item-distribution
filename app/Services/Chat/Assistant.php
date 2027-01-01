@@ -81,7 +81,7 @@ class Assistant
             }
         }
         $a = Python::ask([
-            'question' => $question, 'lang' => app()->getLocale(), 'today' => now()->toDateString(), 'state' => $past->last()?->data['state'] ?? null, 'before' => $before,
+            'question' => $question, 'lang' => app()->getLocale(), 'today' => now()->toDateString(), 'state' => $past->last()?->data['state'] ?? null, 'before' => $before, 'offers' => $past->last()?->data['next'] ?? [],
             'model' => $this->model->ready() ? ['mode' => $this->model->mode, 'url' => $this->model->url, 'name' => $this->model->name, 'key' => $this->model->mode === 'online' ? config('services.ai.key') : null, 'seconds' => self::SECONDS] : null,
             'tables' => (new Dataset($this->user))->tables(),
         ], fn (string $s) => $step($say[$s] ?? $say['count']));
@@ -91,12 +91,13 @@ class Assistant
         }
         $model = ($a['by'] ?? '') === 'model';
         // General talk: no entry was looked up, so nothing is said about figures
-        $talk = ! empty($a['general']) || in_array($a['kind'] ?? '', ['talk', 'topic', 'guide', 'hello', 'thanks', 'bot'], true);
+        $talk = ! empty($a['general']) || in_array($a['kind'] ?? '', ['talk', 'topic', 'guide', 'hello', 'thanks', 'bot', 'me', 'unknown'], true);
 
         return ['text' => $a['text'], 'data' => array_filter([
             'by' => $model ? ($talk ? 'general' : 'model') : ($talk ? 'talk' : 'python'), 'model' => $model ? $this->model->name : null, 'state' => $a['state'] ?? null, 'sql' => $a['sql'] ?? null,
             'note' => empty($a['model_error']) ? null : __('The AI model did not answer, so the built-in assistant did.'),
             'odd' => $model && ! $talk ? self::unproven($a['text'], $a['proof'] ?? [$question]) : [],
+            'pick' => ! empty($a['pick']),
         ]) + ['next' => array_slice(array_filter($a['next'] ?? [], 'is_string'), 0, 4), 'sources' => $this->shown($a, ! $model)]];
     }
 

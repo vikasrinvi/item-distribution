@@ -79,6 +79,36 @@ class Questions(unittest.TestCase):
         p, a = self.ask("forecast of saris for next 6 months")
         self.assertEqual(6, len(a["value"]))
 
+    def test_who_asks_and_what_is_here(self):
+        for q, k, a in (("who am i", "who", "You are **Admin**"), ("मैं कौन हूं", "who", "आप **Admin** हैं"), ("mera naam kya hai", "who", "Admin"), ("what can i do here", "may", "See stock"), ("my role", "may", "Admin"),
+                        ("who is the admin", "users", "Admin"), ("how many users are there", "users", "**3**"), ("when was the last backup", "backup", "31-12-2026"), ("which version is this", "version", "9.9"),
+                        ("do you work without internet", "net", "No internet"), ("what is the name of this organisation", "org", "Test Trust"), ("how many days until diwali", "feast", "301 days"), ("what is new today", "today", "no entry for today"),
+                        ("i dont understand", "lost", "step by step"), ("how old is the data", "data", "2021")):
+            p, got = self.ask(q)
+            self.assertEqual(("me", k), (p.kind, p.extra.get("ask")), q)
+            self.assertIn(a, got["text"], q)
+        p, got = self.ask("how many entries did i make")
+        self.assertEqual(self.data.one("SELECT (SELECT COUNT(DISTINCT id) FROM sent) + (SELECT COUNT(DISTINCT id) FROM received)"), got["value"])
+        for q in ("how do i enter goods received", "how do i change my password", "who entered the most entries", "how much did we give today", "when did babina last get something"):
+            self.assertNotEqual("me", self.ask(q)[0].kind, q)
+
+    def test_every_question_to_press_has_an_answer(self):
+        from sevarth import offer
+        for lang in ("en", "hi"):
+            me = Answer(self.data, self.mind, lang)
+            for b in offer.load():
+                q = offer._fill(me, b, {})
+                p = self.mind.read(q)
+                # The invented register has only four of the help topics
+                self.assertTrue(p.kind == "guide" or offer.works(me, q), f"{q}: {p.kind} {p.unknown}")
+
+    def test_what_is_not_understood_offers_the_nearest(self):
+        for q, want in (("print", "How do I print a gate pass?"), ("which employee works hardest", "Who entered the most entries?"), ("asdfgh", "What should we buy now?"), ("who won the cricket match yesterday evening", None)):
+            p, a = self.ask(q)
+            self.assertTrue(a.get("next"), q)
+            want and self.assertIn(want, a["next"], q)
+        self.assertTrue(self.ask("asdfgh")[1]["pick"])
+
     def test_the_time_to_come(self):
         p, a = self.ask("can we donate 100000 saris next month")
         have = self.data.one("SELECT in_stock FROM stock WHERE item = 'Sari'")
@@ -318,6 +348,14 @@ class Program(unittest.TestCase):
         seen.clear()
         self.run_it("how many saris were given", model=m)
         self.assertEqual([], seen)
+
+    def test_a_number_takes_an_offered_question(self):
+        ask = {"lang": "en", "tables": T, "today": TODAY, "offers": ["Who am I?", "How many Sari are in stock?"]}
+        sys.path.insert(0, os.path.dirname(HERE))
+        import main
+        main.step = lambda s: None
+        self.assertEqual("stock", main.answer({**ask, "question": "2"})["kind"])
+        self.assertEqual("me", main.answer({**ask, "question": "the first one"})["kind"])
 
     def test_the_model_talks_about_the_world_outside(self):
         m, _ = self.model(['{"sql": "", "reply": "Paris."}'])

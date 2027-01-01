@@ -4,7 +4,7 @@ import random
 import re
 from functools import lru_cache
 
-from . import when
+from . import offer, when
 from .words import PHRASES, alike, canon, fold, tokens
 
 FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "topics.txt")
@@ -294,8 +294,10 @@ def run(me, key: str) -> dict:
         return me.say(random.choice(text))
     fig = live(me, t["live"]) if t["live"] else None
     if t["next"]:
-        text.append(me.t(f"You can ask next: \"{t['next'][0]}\"", f"आगे पूछ सकते हैं: \"{t['next'][-1]}\""))
+        offer.give(me, [me.t(t["next"][0], t["next"][-1])])
     if t["help"]:
         me.link("help", key=t["help"])
+    elif key in ("outside", "helpme", "chat", "cando", "name", "interesting"):
+        offer.give(me)
     # The figures come right after the explanation, before the next question
-    return me.say(*(text[:-1] + [fig] + text[-1:] if fig and t["next"] else text + [fig or ""]))
+    return me.say(*(text + [fig or ""]))

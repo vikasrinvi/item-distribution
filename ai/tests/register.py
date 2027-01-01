@@ -67,5 +67,5 @@ def tables() -> dict:
             ["old.xls", "blankets", 13, "sent", "2023-05-01", "Coat", 5, "Babina", None, "check", 0, "A repeat."]]),
         "sheet_summary": t("item fy quantity row_no tabs", [["Sari", "2023-24", 400, 21, 190], ["Coat", "2023-24", 5, 27, 5]]),
         "guide": t("key title steps notes url find", [[k, a, "One\nTwo", "", None, f"{k} {a} {b}"] for k, a, b in (("login", "Sign in, language and password", "password pin login change पासवर्ड"), ("fix", "I made a mistake. What now?", "wrong entry correct cancel delete गलत"), ("sent", "Enter goods sent", "new entry gate pass print vr number"), ("lists", "Items, places and other lists", "add new item सामान"))]),
-        "info": t("key value", [["organisation", "Test Trust"], ["values", "1"], ["stock", "1"], ["reports", "1"], ["own", ""]]),
+        "info": t("key value", [["organisation", "Test Trust"], ["values", "1"], ["stock", "1"], ["reports", "1"], ["own", ""], ["me_name", "Admin"], ["me_role", "Admin"], ["me_admin", "1"], ["me_all", "1"], ["me_departments", ""], ["me_may", "See stock\nSee reports"], ["admins", "Admin"], ["users", "3"], ["version", "9.9"], ["backup", "31-12-2026"]]),
     }

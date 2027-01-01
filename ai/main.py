@@ -27,7 +27,7 @@ def unsure(p) -> bool:
     """Is this a question for the language model?"""
     if p.kind == "topic" and p.extra["topic"] in ("outside", "chat"):
         return True
-    if p.kind in ("talk", "topic", "suggest", "check", "plan", "hello", "thanks", "bot", "guide", "write", "entry"):
+    if p.kind in ("talk", "topic", "me", "suggest", "check", "plan", "hello", "thanks", "bot", "guide", "write", "entry"):
         return False
     return p.kind == "unknown" or p.sure < .55 or any(len(w) > 2 for w in p.unknown)
 
@@ -38,6 +38,10 @@ def answer(ask: dict) -> dict:
     from sevarth.think import Mind
 
     q = ask["question"].strip()
+    # "2" or "the first one" after questions were offered
+    if (m := re.fullmatch(r"(?:no\.? ?|number |option |the )?(?:([1-4])|(first|pehla|pehli|पहला|पहली)|(second|dusra|dusri|दूसरा|दूसरी)|(third|teesra|teesri|तीसरा|तीसरी))(?: one| wala| wali)?\W*", q.lower())) and ask.get("offers"):
+        n = int(m[1]) if m[1] else 1 if m[2] else 2 if m[3] else 3
+        q = ask["offers"][n - 1] if n <= len(ask["offers"]) else q
     step("read")
     data = Data(ask["tables"], ask["today"])
     mind = Mind(data)
@@ -57,7 +61,7 @@ def answer(ask: dict) -> dict:
         except Exception as e:
             out["model_error"] = f"{type(e).__name__}: {e}"[:300]
     # What the next short question ("and last year?") goes on from
-    if out["kind"] not in ("talk", "suggest", "unknown", "guide", "hello", "thanks", "bot", "write"):
+    if out["kind"] not in ("talk", "me", "suggest", "unknown", "guide", "hello", "thanks", "bot", "write"):
         out["state"] = plan.state()
     elif ask.get("state") and out["kind"] != "unknown":
         out["state"] = ask["state"]

@@ -40,6 +40,24 @@ class PythonChatTest extends RegisterTestCase
         return ChatMessage::where('role', 'answer')->latest('id')->first();
     }
 
+    public function test_it_knows_who_asks_and_offers_questions(): void
+    {
+        $this->python();
+        $this->actingAs($this->manager);
+        $m = $this->ask('who am i');
+        $this->assertStringContainsString($this->manager->name, $m->text);
+        $this->assertStringContainsString($this->manager->role->name, $m->text);
+        $this->assertStringContainsString(config('app.version'), $this->ask('which version is this')->text);
+        $this->assertStringContainsString('Only the admin', $this->ask('when was the last backup')->text);
+
+        $m = $this->ask('asdfgh');
+        $this->assertTrue($m->data['pick']);
+        $this->assertNotEmpty($m->data['next']);
+        $this->get('/assistant/'.$m->chat_id)->assertOk()->assertSee('data-try', false)->assertSee($m->data['next'][0]);
+        // A number takes one of them
+        $this->assertNotSame($m->text, $this->ask('1', Chat::find($m->chat_id))->text);
+    }
+
     public function test_python_answers_and_goes_on(): void
     {
         $this->python();
@@ -64,7 +82,7 @@ class PythonChatTest extends RegisterTestCase
         $m = $this->ask('last 2 entries');
         $this->assertCount(2, $m->data['sources'][0]['table']['rows']);
         $this->get($m->data['sources'][0]['table']['rows'][0]['url'])->assertOk()->assertSee('Lalitpur');
-        $this->assertStringContainsString('no answer to this', $this->ask('what is the capital of France?')->text);
+        $this->assertStringContainsString('I cannot answer this', $this->ask('what is the capital of France?')->text);
         $m = $this->ask('what is a gate pass?');
         $this->assertSame('talk', $m->data['by']);
         $this->assertStringContainsString('goes with the goods', $m->text);

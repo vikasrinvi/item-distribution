@@ -18,6 +18,8 @@ def best(question: str, rows):
     q = " ".join(t for t in tokens(question) if len(t) > 2) + " " + " ".join(w for w in canon(tokens(question))[0] if w not in ("how to", "sent", "item"))
     more = {"password": "login password sign in", "pin": "login pin password", "delete": "mistake cancel this entry", "edit": "mistake correct this entry", "enter": "enter new entry", "backup": "backup restore data", "excel": "import excel sheet", "import": "import excel", "language": "language hindi english login", "hindi": "language hindi english login",
             "user": "users add user role", "photo": "photos", "price": "prices item prices", "print": "print gate pass", "camp": "donate directly", "donate": "donate directly", "count": "stock count"}
+    hindi = {"पासवर्ड": "password", "पिन": "pin", "बैकअप": "backup", "प्रिंट": "print gate pass enter goods sent", "यूजर": "user", "भाषा": "language", "फोटो": "photo", "एक्सेल": "excel", "मिटा": "delete", "हटा": "delete", "गलत": "delete"}
+    q += " " + " ".join(v for k, v in hindi.items() if fold(k) in fold(question))
     if re.search(r"\bentries\b", q) and not re.search(r"\b(edit|delete)\b", q):
         q += " enter goods received new entry enter goods sent"
     q += " " + " ".join(v for k, v in more.items() if re.search(rf"\b{k}", q))

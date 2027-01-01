@@ -144,7 +144,7 @@ def run(me, p) -> dict:
         lines.append(t(f"What fits: for {good} of {len(items)} items, received minus given is exactly the stock.", f"जो सही है: {len(items)} में से {good} सामान में आया घटा दिया, ठीक स्टॉक के बराबर है।"))
     lines.append(t("I can only compare the entries with each other. Whether they match the goods in the store, only a stock count can show.", "मैं सिर्फ एंट्रियों को आपस में मिला सकता हूँ। वे स्टोर के असली सामान से मिलती हैं या नहीं, यह सिर्फ स्टॉक की गिनती से पता चलेगा।"))
     if me.d.has("sheet_rows"):
-        lines.append(t("You can ask next: \"where is the issue in the imported sheet\"", "आगे पूछ सकते हैं: \"इंपोर्ट की गई शीट में गड़बड़ी कहां है\""))
+        me.out["next"] = [t("Where is the issue in the imported sheet?", "इंपोर्ट की गई शीट में गड़बड़ी कहां है?")]
     if p.where or p.times:
         lines.append(me.head(p) + ".")
     if rows:

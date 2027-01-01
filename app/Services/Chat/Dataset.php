@@ -8,9 +8,11 @@ use App\Models\Item;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Analytics;
+use App\Services\BackupService;
 use App\Services\Prices;
 use App\Services\StockService;
 use App\Support\Help;
+use App\Support\Permissions;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -82,9 +84,30 @@ class Dataset
             $this->sheets($items);
         }
         $this->guide();
-        $this->add('info', ['key', 'value'], [['organisation', Setting::get('organisation_en')], ['values', $values ? '1' : ''], ['stock', $u->allows('stock.view') ? '1' : ''], ['reports', $u->allows('reports.view') ? '1' : ''], ['own', $u->allows('issues.view') || $u->allows('reports.view') ? '' : '1']]);
+        $this->add('info', ['key', 'value'], [['organisation', Setting::get('organisation_en')], ['values', $values ? '1' : ''], ['stock', $u->allows('stock.view') ? '1' : ''], ['reports', $u->allows('reports.view') ? '1' : ''], ['own', $u->allows('issues.view') || $u->allows('reports.view') ? '' : '1'], ...$this->person()]);
 
         return $this->tables;
+    }
+
+    /** Who asks, for "who am I" and "what can I do here". No username, mobile or password. */
+    private function person(): array
+    {
+        $u = $this->user;
+        $may = [];
+        foreach (array_keys(Permissions::GROUPS) as $group) {
+            foreach (Permissions::shown($group) as $key => $label) {
+                $u->allows($key) && $may[] = __($label);
+            }
+        }
+        $files = $u->allows('data.backup') ? app(BackupService::class)->list() : null;
+
+        return [
+            ['me_name', $u->name], ['me_role', $u->role?->name], ['me_admin', $u->isAdmin() ? '1' : ''], ['me_all', $u->allows('data.all') ? '1' : ''],
+            ['me_departments', $u->departments->where('is_active', true)->pluck('name_en')->implode("\n")], ['me_may', implode("\n", $may)],
+            ['admins', User::where('is_active', true)->whereHas('role', fn ($q) => $q->where('key', 'admin'))->orderBy('name')->limit(5)->pluck('name')->implode("\n")],
+            ['users', $u->allows('users.manage') ? User::where('is_active', true)->count() : null], ['version', config('app.version')],
+            ['backup', $files === null ? null : ($files ? date('d-m-Y H:i', filemtime($files[0])) : '')],
+        ];
     }
 
     private function add(string $name, array $columns, array $rows): void

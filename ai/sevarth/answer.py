@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from . import ahead, check, suggest, talk, topics, when
+from . import ahead, check, offer, person, suggest, talk, topics, when
 from .names import Names
 from .words import fold, tokens
 
@@ -176,6 +176,7 @@ class Answer:
 
     def run(self, p) -> dict:
         self.out = {"kind": p.kind}
+        self.asked = p.text
         if p.side not in self.d.columns or p.kind in ("together", "delivery", "unusual", "summary"):
             p.side = "sent"
         if p.side == "sent":
@@ -204,11 +205,14 @@ class Answer:
             w, a = self.where(p)
             un = self.d.list(f"SELECT DISTINCT item FROM sent{w}{' AND' if w else ' WHERE'} value IS NULL", a)
             un and more.append(self.t("No price is set for some dates of: ", "इनकी कुछ तारीखों की कीमत नहीं है: ") + ", ".join(self.name("item", i) for i in un[:6]) + self.t(". They are missing in the value.", "। वे मूल्य में शामिल नहीं हैं।"))
-        if self.info.get("own") and p.kind not in ("guide", "hello", "bot", "thanks", "stock", "price", "unknown", "write", "talk", "topic"):
+        if self.info.get("own") and p.kind not in ("guide", "hello", "bot", "thanks", "stock", "price", "unknown", "write", "talk", "topic", "me"):
             more.append(self.t("This counts only your own entries.", "इसमें सिर्फ आपकी अपनी एंट्रियां गिनी गई हैं।"))
         if p.unknown and p.kind not in ("unknown", "guide", "hello", "bot", "thanks", "write", "entry"):
             # First, because it says what the answer below is not about
             self.out["text"] = (self.t("I did not understand: ", "यह नहीं समझा: ") + ", ".join(f'"{w}"' for w in p.unknown[:5]) + self.t(". The answer does not take it into account.", "। जवाब में इसका ध्यान नहीं रखा गया है।")) + "\n" + self.out.get("text", "")
+        # A guess: the nearest questions are offered too
+        if (p.sure < .7 or any(len(w) > 3 for w in p.unknown)) and p.kind not in ("unknown", "guide", "hello", "thanks", "write", "entry") and not self.out.get("next") and not getattr(self, "quiet", False):
+            offer.give(self, offer.near(self, p)[0], 3)
         if more:
             self.out["text"] = self.out.get("text", "") + "\n" + "\n".join(more)
 
@@ -1040,25 +1044,33 @@ class Answer:
         return self.say(talk.reply(p.extra["say"], p.extra["more"], self.lang, num))
 
     def do_hello(self, p):
-        return self.say(self.t("Hello! Ask me about the register, in English or Hindi. For example:", "नमस्ते! रजिस्टर के बारे में हिंदी या अंग्रेज़ी में पूछें। जैसे:"), *["- " + e for e in self.examples()])
+        who, low = (self.info.get("me_name") or "").strip(), fold(p.text or "")
+        hi = next((h for k, h in (("good morning", "सुप्रभात"), ("good afternoon", "नमस्ते"), ("good evening", "शुभ संध्या")) if k in low), "नमस्ते")
+        en = next((e for k, e in (("good morning", "Good morning"), ("good afternoon", "Good afternoon"), ("good evening", "Good evening")) if k in low), "Hello")
+        offer.give(self)
+        return self.say(self.t(f"{en}{', ' + who if who else ''}! What would you like to know? Write it in your own words, in English or Hindi, or press a question.", f"{hi}{', ' + who if who else ''}! क्या जानना चाहेंगे? हिंदी या अंग्रेज़ी में अपने शब्दों में लिखें, या कोई सवाल दबाएं।"))
 
     def do_bot(self, p):
-        return self.say(self.t("I answer questions about this register: goods received and given, places, people, stock, prices, single entries, comparisons, what will be needed, and how to use the software. I only read; I never change anything. For example:", "मैं इस रजिस्टर के सवालों के जवाब देता हूँ: आया और दिया सामान, जगहें, लोग, स्टॉक, कीमत, एंट्रियां, तुलना, आगे की जरूरत, और सॉफ्टवेयर कैसे चलाएं। मैं सिर्फ पढ़ता हूँ, कुछ बदलता नहीं। जैसे:"), *["- " + e for e in self.examples()])
+        offer.give(self)
+        return self.say(self.t("I answer questions about this register: goods received and given, places, people, stock, prices, comparisons, what will be needed, and how to use the software. I only read; I never change anything.", "मैं इस रजिस्टर के सवालों के जवाब देता हूँ: आया और दिया सामान, जगहें, लोग, स्टॉक, कीमत, तुलना, आगे की जरूरत, और सॉफ्टवेयर कैसे चलाएं। मैं सिर्फ पढ़ता हूँ, कुछ बदलता नहीं।"))
 
     def do_thanks(self, p):
         return self.say(self.t("Happy to help. Ask me anything else about the register.", "खुशी हुई। रजिस्टर के बारे में और कुछ भी पूछें।"))
 
     def do_unknown(self, p):
+        """No answer: then the nearest questions that have one, to press."""
         self.out["kind"], self.out["none"] = "unknown", True
-        k = topics.closest(p.text)
-        if k and not (p.where or p.times or p.order):
-            self.out["none"] = False
-            topics.run(self, k)
-            self.out["text"] = self.t("I am not sure what you mean. Perhaps this helps:", "मुझे पक्का नहीं पता कि आप क्या पूछ रहे हैं। शायद इससे मदद मिले:") + "\n" + self.out["text"]
-            return self.out
-        also = [topics.load()[k]["ask"][0] for k in topics.near(p.text)] if not self.hi else []
-        near = [n for w in p.unknown if len(w) > 3 for n in self.mind.names.near(w, 2)][:4]
-        return self.say(self.t("I have no answer to this. I know what is in the register: donations, stock, places, people and prices.", "इसका जवाब मेरे पास नहीं है। मैं रजिस्टर की बातें जानता हूँ: दान, स्टॉक, जगहें, लोग और कीमत।"), "" if self.model else self.t("For general talk and questions about the world outside, the admin can switch on the AI model in Settings.", "आम बातचीत और बाहर की दुनिया के सवालों के लिए एडमिन सेटिंग्स में AI मॉडल चालू कर सकता है।"), self.t("Did you mean: ", "क्या आपका मतलब था: ") + ", ".join(near) + "?" if near else "", self.t("I can explain: ", "") + ", ".join(f'"{" ".join(a)}"' for a in also) + "." if also else "", self.t("For example:", "जैसे:"), *["- " + e for e in self.examples()])
+        if getattr(self, "quiet", False):
+            return self.say("?")
+        found, close = offer.near(self, p)
+        offer.give(self, found)
+        self.out["pick"] = True
+        if close:
+            return self.say(self.t("I did not fully understand this. **Did you mean one of these?** Press one, or ask in other words.", "मैं यह ठीक से नहीं समझा। **क्या आप इनमें से कुछ पूछना चाहते हैं?** कोई एक दबाएं, या दूसरे शब्दों में पूछें।"))
+        return self.say(self.t("I cannot answer this. I know this register, this software and donation work. **These questions I can answer.** Press one:", "इसका जवाब मैं नहीं दे सकता। मुझे यह रजिस्टर, यह सॉफ्टवेयर और दान का काम पता है। **इन सवालों का जवाब दे सकता हूं।** कोई एक दबाएं:"))
+
+    def do_me(self, p):
+        return person.run(self, p)
 
 
 def when_groups():
