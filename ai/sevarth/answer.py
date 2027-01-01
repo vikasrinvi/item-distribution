@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from . import suggest, talk, when
+from . import suggest, talk, topics, when
 from .names import Names
 from .words import fold, tokens
 
@@ -204,7 +204,7 @@ class Answer:
             w, a = self.where(p)
             un = self.d.list(f"SELECT DISTINCT item FROM sent{w}{' AND' if w else ' WHERE'} value IS NULL", a)
             un and more.append(self.t("No price is set for some dates of: ", "इनकी कुछ तारीखों की कीमत नहीं है: ") + ", ".join(self.name("item", i) for i in un[:6]) + self.t(". They are missing in the value.", "। वे मूल्य में शामिल नहीं हैं।"))
-        if self.info.get("own") and p.kind not in ("guide", "hello", "bot", "thanks", "stock", "price", "unknown", "write", "talk"):
+        if self.info.get("own") and p.kind not in ("guide", "hello", "bot", "thanks", "stock", "price", "unknown", "write", "talk", "topic"):
             more.append(self.t("This counts only your own entries.", "इसमें सिर्फ आपकी अपनी एंट्रियां गिनी गई हैं।"))
         if p.unknown and p.kind not in ("unknown", "guide", "hello", "bot", "thanks", "write", "entry"):
             # First, because it says what the answer below is not about
@@ -275,7 +275,9 @@ class Answer:
         if g in when_groups():
             return self.do_trend(p)
         if p.split and p.split != g and not (p.split in p.where and len(p.where[p.split]) == 1):
-            return self.cross(p, g, p.split)
+            if all(x in COLUMN or x in self.d.columns[p.side] for x in (g, p.split)):
+                return self.cross(p, g, p.split)
+            p.split = None
         rows = self.grouped(p, g, limit=p.limit)
         if p.extra.get("both"):
             # Only those that have every one of the named things
@@ -1030,9 +1032,13 @@ class Answer:
         if not r:
             return self.do_unknown(p)
         self.out["value"] = r[0]
+        # A word of weight that this help topic does not know: then it is only the nearest one
+        off = [u for u in p.unknown if len(u) > 3 and not re.search(rf"\b{re.escape(u[:-1])}", fold(r[5] + " " + r[1]))] if p.kind == "guide" else []
+        if len(off) > 1 or off and topics.closest(p.text):
+            return self.do_unknown(p)
         self.link("url", url=r[4], page=True) if r[4] else None
         self.link("help", key=r[0])
-        return self.say(f"**{r[1]}**", *[f"{i}. {s}" for i, s in enumerate(r[2].split("\n"), 1)])
+        return self.say(self.t("I am not sure what you mean. This help topic comes nearest:", "मुझे पक्का नहीं पता कि आप क्या पूछ रहे हैं। यह मदद सबसे पास की है:") if off else "", f"**{r[1]}**", *[f"{i}. {s}" for i, s in enumerate(r[2].split("\n"), 1)])
 
     def do_write(self, p):
         out = self.do_guide(p)
@@ -1051,6 +1057,17 @@ class Answer:
             out.append(self.t(f"Compare {items[0]} and {items[1]}", f"{i} और {self.name('item', items[1])} की तुलना करो"))
         return out + [self.t("Which goods will run out soon?", "कौन सा सामान जल्दी खत्म होगा?")] if self.info.get("reports") else out
 
+    def do_topic(self, p):
+        t = topics.load()[p.extra["topic"]]
+        if p.extra.get("all"):
+            return topics.run_both(self, p.extra["all"])
+        if p.extra.get("more") and t["help"] and self.d.has("guide"):
+            r = self.d.rows("SELECT title, steps, notes FROM guide WHERE key = ?", [t["help"]])[1]
+            if r:
+                self.link("help", key=t["help"])
+                return self.say(f"**{r[0][0]}**", *[f"{i}. {s}" for i, s in enumerate(r[0][1].split("\n"), 1)], *[f"- {s}" for s in (r[0][2] or "").split("\n")[:4] if s])
+        return topics.run(self, p.extra["topic"])
+
     def do_suggest(self, p):
         return suggest.run(self, p)
 
@@ -1068,8 +1085,15 @@ class Answer:
 
     def do_unknown(self, p):
         self.out["kind"], self.out["none"] = "unknown", True
+        k = topics.closest(p.text)
+        if k and not (p.where or p.times or p.order):
+            self.out["none"] = False
+            topics.run(self, k)
+            self.out["text"] = self.t("I am not sure what you mean. Perhaps this helps:", "मुझे पक्का नहीं पता कि आप क्या पूछ रहे हैं। शायद इससे मदद मिले:") + "\n" + self.out["text"]
+            return self.out
+        also = [topics.load()[k]["ask"][0] for k in topics.near(p.text)] if not self.hi else []
         near = [n for w in p.unknown if len(w) > 3 for n in self.mind.names.near(w, 2)][:4]
-        return self.say(self.t("I have no answer to this. I know what is in the register: donations, stock, places, people and prices.", "इसका जवाब मेरे पास नहीं है। मैं रजिस्टर की बातें जानता हूँ: दान, स्टॉक, जगहें, लोग और कीमत।"), "" if self.model else self.t("For general talk and questions about the world outside, the admin can switch on the AI model in Settings.", "आम बातचीत और बाहर की दुनिया के सवालों के लिए एडमिन सेटिंग्स में AI मॉडल चालू कर सकता है।"), self.t("Did you mean: ", "क्या आपका मतलब था: ") + ", ".join(near) + "?" if near else "", self.t("For example:", "जैसे:"), *["- " + e for e in self.examples()])
+        return self.say(self.t("I have no answer to this. I know what is in the register: donations, stock, places, people and prices.", "इसका जवाब मेरे पास नहीं है। मैं रजिस्टर की बातें जानता हूँ: दान, स्टॉक, जगहें, लोग और कीमत।"), "" if self.model else self.t("For general talk and questions about the world outside, the admin can switch on the AI model in Settings.", "आम बातचीत और बाहर की दुनिया के सवालों के लिए एडमिन सेटिंग्स में AI मॉडल चालू कर सकता है।"), self.t("Did you mean: ", "क्या आपका मतलब था: ") + ", ".join(near) + "?" if near else "", self.t("I can explain: ", "") + ", ".join(f'"{" ".join(a)}"' for a in also) + "." if also else "", self.t("For example:", "जैसे:"), *["- " + e for e in self.examples()])
 
 
 def when_groups():

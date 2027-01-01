@@ -2,7 +2,7 @@
 import re
 from dataclasses import asdict, dataclass, field
 
-from . import guide, intent, suggest, talk, when
+from . import guide, intent, suggest, talk, topics, when
 from .names import Names
 from .words import canon, fold, tokens
 
@@ -48,6 +48,14 @@ class Mind:
     def read(self, question: str, state: dict = None) -> Plan:
         if (t := talk.find(question, self.data.today)):
             return Plan(kind="hello", text=question) if t[0] == "hello" else Plan(kind="talk", text=question, extra={"say": t[0], "more": t[1]})
+        # "Tell me more" and "yes" go on with the topic just explained: how it is done, step by step
+        if state and state["kind"] == "topic" and re.fullmatch(r"\W*(?:yes|yeah|ok|haan|han|ha|ji|sure|more|tell me more|more details?|explain more|go on|and|how|how to use it|how to do it|how do i do it|show me how|aur|aur batao|aur bataiye|kaise|kaise kare|kaise karein|हां|हाँ|जी|और|और बताओ|और बताइए|कैसे|कैसे करें)(?: please)?\W*", fold(question)):
+            return Plan(kind="topic", text=question, extra={"topic": state["extra"]["topic"], "more": 1})
+        if (t := topics.both(question)):
+            return Plan(kind="topic", text=question, extra={"topic": t[0], "all": t})
+        named = lambda: any(isinstance(t, dict) and "names" in t for t in self.names.find(tokens(question)))
+        if (t := topics.find(question, named)):
+            return Plan(kind="topic", text=question, extra={"topic": t})
         raw = tokens(question)
         toks, times = when.find(raw, self.data.today)
         toks = self.names.find(toks)
@@ -156,6 +164,8 @@ class Mind:
         unknown[:] = [u for u in unknown if not re.match(r"cheap|sast|costliest|expensive|mehng|mahang|सस्त|महंग", u)]
         p.said = [n for n, v in (("where", p.where), ("times", times), ("measure", p.measure != "quantity"), ("group", p.group), ("side", sent or recv or got)) if v]
 
+        if not asked and p.group == "item" and not p.where and re.search(r"\bwhat (?:is|was|were|are) (?:the |our )?(?:total )?(?:donations?|donation value|value)\b|(?:largest|biggest|smallest) (?:single )?(?:donation|entry|dispatch|gift|receipt|purchase)\b", low):
+            p.group = None
         # "Total goods sent" asks for a number, not for a list of goods
         if p.group == "item" and not p.split and moved and re.search(r"\b(?:total|kul)\b|कुल", low) and not has("which", "what", "list", "each", "all", "most", "least"):
             p.group = None
@@ -189,6 +199,8 @@ class Mind:
             kind = "unknown"
         if unknown and not p.where and not times and not moved and kind in ("total", "list", "rank", "trend", "count", "entries") and not has("entries", "stock", "gate passes"):
             kind = "unknown"        # nothing but the words nobody knows would say what is meant
+        if kind == "total" and p.said == ["side"] and len([u for u in unknown if len(u) > 2]) > 0 and not has("how many", "all", "value", "now"):
+            kind = "unknown"
         if kind == "count" and p.group not in GROUPS - TIME:
             kind = "total"
         if kind in ("total", "list", "rank", "trend") and not p.said and not order:
@@ -220,7 +232,7 @@ class Mind:
         first = s.split()[0] if s.split() else ""
         if re.fullmatch(r"\W*(hi+|hello|hey|namaste|namaskar|नमस्ते|नमस्कार|good (morning|evening|afternoon)|ram ram|राम राम)\W*", low.strip()):
             return "hello"
-        if re.fullmatch(r"\W*(thanks?|thank you|thank u|ok|okay|good|great|nice|dhanyavaa?d|shukriya|धन्यवाद|शुक्रिया|ठीक है|theek hai|bye)( .{0,12})?\W*", low.strip()):
+        if re.fullmatch(r"\W*(thanks?|thank (?:you|u)(?: \w+){0,8}|thanks(?: \w+){0,8}|bahut (?:dhanyavaa?d|shukriya)|ok|okay|good|great|nice|dhanyavaa?d|shukriya|धन्यवाद|शुक्रिया|ठीक है|theek hai|bye)( .{0,12})?\W*", low.strip()):
             return "thanks"
         if re.search(r"\b(who are you|what can you do|what are you|your name|what (?:can|should) i ask|kya kar sakte|kaun ho|tum kaun|aap kaun)\b|कौन हो|क्या कर सकते|क्या पूछ", low):
             return "bot"

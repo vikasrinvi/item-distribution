@@ -65,6 +65,10 @@ class PythonChatTest extends RegisterTestCase
         $this->assertCount(2, $m->data['sources'][0]['table']['rows']);
         $this->get($m->data['sources'][0]['table']['rows'][0]['url'])->assertOk()->assertSee('Lalitpur');
         $this->assertStringContainsString('no answer to this', $this->ask('what is the capital of France?')->text);
+        $m = $this->ask('what is a gate pass?');
+        $this->assertSame('talk', $m->data['by']);
+        $this->assertStringContainsString('goes with the goods', $m->text);
+        $this->assertStringContainsString('Print gate pass', $this->ask('tell me more', Chat::find($m->chat_id))->text);
         $m = $this->ask('how are you?');
         $this->assertSame('talk', $m->data['by']);
         $this->get('/assistant/'.$m->chat_id)->assertOk()->assertDontSee('Worked out from the entries');

@@ -108,6 +108,26 @@ class Questions(unittest.TestCase):
             else:
                 self.assertNotEqual("talk", p.kind, q)
 
+    def test_topics_file(self):
+        from sevarth import topics
+        for key, t in topics.load().items():
+            self.assertTrue(t["ask"] and t["en"] and t["hi"], key)
+            for name in t["ask"]:
+                self.assertIn(key, [topics.find("what is " + " ".join(name))] + ([key] if len(name) > 2 else []) + [topics.find(" ".join(name))], f"{key}: {name}")
+            for q in t["next"] or []:
+                p, a = self.ask(q)
+                self.assertNotIn(p.kind, ("unknown", "talk"), q)
+                self.assertEqual([], p.unknown, q)
+        self.assertNotIn("Rs.", topics.live(Answer(Data({**T, "info": {"columns": ["key", "value"], "rows": []}}, TODAY), self.mind), "sent"), "no values without the right")
+
+    def test_a_topic_goes_on(self):
+        p, a = self.ask("what is a gate pass")
+        self.assertIn("newest is gate pass", a["text"])
+        p, a = self.ask("tell me more", p.state())
+        self.assertIn("1. ", a["text"])
+        _, a = self.ask("difference between stock and opening stock")
+        self.assertTrue("**Stock**" in a["text"] and "**Opening stock**" in a["text"])
+
     def test_without_rights_there_is_no_answer(self):
         few = {k: v for k, v in T.items() if k not in ("stock", "moves", "prices", "outlook", "forecast", "findings")}
         few["info"] = {"columns": ["key", "value"], "rows": [["values", ""], ["reports", ""], ["own", "1"]]}

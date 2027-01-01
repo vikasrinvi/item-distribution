@@ -140,8 +140,10 @@ def find(toks: list, today: str):
             n = 1
             if (q := year_at(i + 1)):
                 y, n = q[1] + (q[0] == "fy" and a < 4), 2
+            elif tok(i + 1) in LAST + THIS and tok(i + 2) in YEAR:
+                y, n = fy_of(now) - (tok(i + 1) in LAST), 3
             e = y + (b < a)
-            put({"from": f"{y}-{a:02d}-01", "to": f"{e}-{b:02d}-{calendar.monthrange(e, b)[1]}", "label": None, "size": "span"}, n)
+            put({"from": f"{y}-{a:02d}-01", "to": f"{e}-{b:02d}-{calendar.monthrange(e, b)[1]}", "label": None, "size": "span", "season": (a, b)}, n)
             continue
         if t in ("today", "aaj", "आज"):
             put(span(now, now, "day"), 1)
@@ -242,6 +244,15 @@ def find(toks: list, today: str):
             continue
         out.append(t)
         i += 1
+    # "Winter donation last year": the winter of that year, not two periods
+    seasons = [t["time"] for t in out if isinstance(t, dict) and "season" in t.get("time", {})]
+    years = [t for t in out if isinstance(t, dict) and "time" in t and t["time"]["size"] == "year"]
+    for s in seasons:
+        a, b = s.pop("season")
+        if len(years) == 1 and len(seasons) == 1 and re.fullmatch(r"\d{4}-\d\d", years[0]["time"]["label"] or ""):
+            y = int(years[0]["time"]["from"][:4])
+            s["from"], s["to"] = f"{y}-{a:02d}-01", f"{y + (b < a)}-{b:02d}-{calendar.monthrange(y + (b < a), b)[1]}"
+            out.remove(years[0])
     return _join(out, now)
 
 

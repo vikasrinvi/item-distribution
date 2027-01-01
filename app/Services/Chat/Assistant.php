@@ -91,7 +91,7 @@ class Assistant
         }
         $model = ($a['by'] ?? '') === 'model';
         // General talk: no entry was looked up, so nothing is said about figures
-        $talk = ! empty($a['general']) || in_array($a['kind'] ?? '', ['talk', 'hello', 'thanks', 'bot'], true);
+        $talk = ! empty($a['general']) || in_array($a['kind'] ?? '', ['talk', 'topic', 'guide', 'hello', 'thanks', 'bot'], true);
 
         return ['text' => $a['text'], 'data' => array_filter([
             'by' => $model ? ($talk ? 'general' : 'model') : ($talk ? 'talk' : 'python'), 'model' => $model ? $this->model->name : null, 'state' => $a['state'] ?? null, 'sql' => $a['sql'] ?? null,

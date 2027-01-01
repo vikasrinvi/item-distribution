@@ -54,6 +54,6 @@ def tables() -> dict:
         "forecast": t("month expected low high figure error", [["2027-02", 1000, 500, 1500, "value", .3]]),
         "findings": t("kind text more", []),
         "names": t("kind name hindi active", names),
-        "guide": t("key title steps notes url find", [[k, a, "One\nTwo", "", None, f"{k} {a} {b}"] for k, a, b in (("login", "Sign in, language and password", "password pin login change पासवर्ड"), ("fix", "I made a mistake. What now?", "wrong entry correct cancel delete गलत"), ("send", "Enter goods sent", "new entry gate pass print vr number"), ("lists", "Items, places and other lists", "add new item सामान"))]),
+        "guide": t("key title steps notes url find", [[k, a, "One\nTwo", "", None, f"{k} {a} {b}"] for k, a, b in (("login", "Sign in, language and password", "password pin login change पासवर्ड"), ("fix", "I made a mistake. What now?", "wrong entry correct cancel delete गलत"), ("sent", "Enter goods sent", "new entry gate pass print vr number"), ("lists", "Items, places and other lists", "add new item सामान"))]),
         "info": t("key value", [["organisation", "Test Trust"], ["values", "1"], ["stock", "1"], ["reports", "1"], ["own", ""]]),
     }

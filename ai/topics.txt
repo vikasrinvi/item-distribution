@@ -1,0 +1,600 @@
+# What the assistant can explain. Add your own topic: copy a block, change it, save. Nothing else is needed.
+#   == key          [live: figures to add]  [help: topic of the help guide]  [advice: also answers "how to" and "tips"]  [talk: needs no question words]
+#   ask:  ways to name the topic, separated by ;   All words of one way have to be in the question.
+#   en: / hi:       the answer. Several en: lines are several lines.
+#   next:           English question | Hindi question
+
+# ---------------------------------------------------------------- the system
+
+== system live:system help:start
+ask: sevarth; system; software; app; application; program; website; project; portal; सेवार्थ; सिस्टम; सॉफ्टवेयर; ऐप; प्रोग्राम
+en: **Sevarth** is the register for goods that are given to people for free. It takes the place of the old Excel sheet.
+en: - **Goods received**: what came in, from whom, with which bill.
+en: - **Goods sent**: what was given, to whom, with a gate pass.
+en: - **Stock**: worked out by itself from these two, for any date.
+en: - **Dashboard and reports**: what was given by year, place, item and value, ready to print.
+en: - **Departments and roles**: each person sees and changes only their own work.
+hi: **सेवार्थ** मुफ्त दिए जाने वाले सामान का रजिस्टर है। यह पुरानी एक्सेल शीट की जगह लेता है।
+hi: - **आया सामान**: क्या आया, किससे, किस बिल पर।
+hi: - **भेजा सामान**: क्या दिया, किसे दिया, गेट पास के साथ।
+hi: - **स्टॉक**: इन दोनों से अपने आप निकलता है, किसी भी तारीख का।
+hi: - **डैशबोर्ड और रिपोर्ट**: साल, जगह, सामान और मूल्य के हिसाब से, छापने के लिए तैयार।
+hi: - **विभाग और भूमिकाएं**: हर व्यक्ति सिर्फ अपना काम देखता और बदलता है।
+next: give me a summary of this year | इस साल का सारांश दो
+
+== benefit help:start
+ask: benefit; benefits; advantage; advantages; why sevarth; why software; why system; better excel; instead excel; fayda; fayde; फायदा; फायदे; लाभ
+en: What Sevarth does better than a sheet:
+en: - The stock is always right, because it is made from the entries. Nobody adds up by hand.
+en: - Nobody can send more than there is in stock.
+en: - You see who entered or changed what, and when.
+en: - Each department is separate, so nobody changes the goods of others.
+en: - Every line has its own VR number, so any entry is found in seconds.
+en: - Reports of any year are ready at once, also in the form of the old sheet.
+hi: एक्सेल शीट से सेवार्थ में क्या बेहतर है:
+hi: - स्टॉक हमेशा सही रहता है, क्योंकि वह एंट्रियों से बनता है। हाथ से जोड़ना नहीं पड़ता।
+hi: - स्टॉक से ज्यादा कोई नहीं भेज सकता।
+hi: - किसने क्या भरा या बदला, और कब, यह दिखता है।
+hi: - हर विभाग अलग है, इसलिए कोई दूसरे का सामान नहीं बदलता।
+hi: - हर लाइन का अपना VR नंबर है, इसलिए कोई भी एंट्री तुरंत मिल जाती है।
+hi: - किसी भी साल की रिपोर्ट तुरंत तैयार है, पुरानी शीट के रूप में भी।
+
+== donation live:sent help:sent
+ask: donation; donations; donation process; distribution process; process; distribution; goods sent; free distribution; daan; dan; vitran; दान; वितरण; भेजा सामान
+en: A **donation** in Sevarth is an entry of goods sent: the date, the place, who asked for it, and each item with its quantity. The stock goes down and the gate pass is ready to print.
+en: If the goods go straight to the people without being stocked, use **Donate directly**.
+hi: सेवार्थ में **दान** का मतलब है भेजे सामान की एंट्री: तारीख, जगह, किसने मांगा, और हर सामान की संख्या। स्टॉक घट जाता है और गेट पास छापने के लिए तैयार रहता है।
+hi: अगर सामान स्टॉक में रखे बिना सीधे लोगों को जाता है, तो **सीधा दान** इस्तेमाल करें।
+next: where can we donate next month | अगले महीने कहां दान कर सकते हैं
+
+== received live:received help:received
+ask: goods received; receiving; incoming goods; inward; purchase; purchases; aaya saman; khareed; आया सामान; माल आया; खरीद
+en: **Goods received** is every entry of goods that came into the store: date, party, bill, items and quantities. The stock goes up. Party, bill number and bill date may stay empty. An old date is allowed, unless that financial year is closed.
+hi: **आया सामान** यानी स्टोर में आए माल की हर एंट्री: तारीख, पार्टी, बिल, सामान और संख्या। इससे स्टॉक बढ़ता है। पार्टी, बिल नंबर और बिल तारीख खाली रह सकते हैं। पुरानी तारीख भी भर सकते हैं, अगर वह वित्तीय वर्ष बंद नहीं है।
+next: what came in last month | पिछले महीने क्या आया
+
+== stock live:stock help:stock
+ask: stock; inventory; stock module; stock page; closing stock; स्टॉक; भंडार
+en: **Stock** is what is left in the store: opening stock + received + returned - sent, corrected by stock counts. Sevarth works it out from the entries, for today or for any past date.
+hi: **स्टॉक** यानी स्टोर में जो बचा है: शुरुआती स्टॉक + आया + वापस आया - भेजा, और गिनती से किए गए सुधार। सेवार्थ इसे एंट्रियों से निकालता है, आज का या किसी भी पुरानी तारीख का।
+next: which goods will run out soon | कौन सा सामान जल्दी खत्म होगा
+
+== opening help:stock
+ask: opening stock; opening balance; opening quantity; शुरुआती स्टॉक
+en: **Opening stock** is what was there at the start. The closing stock of 31 March is by itself the opening stock of 1 April; nobody has to carry it over. If an old entry is corrected, all later years follow.
+en: The stock from before the register began is entered once, under Returned goods or opening stock.
+hi: **शुरुआती स्टॉक** यानी जो शुरू में मौजूद था। 31 मार्च का अंतिम स्टॉक अपने आप 1 अप्रैल का शुरुआती स्टॉक बन जाता है, किसी को आगे नहीं ले जाना पड़ता। पुरानी एंट्री ठीक करने पर बाद के सभी साल भी ठीक हो जाते हैं।
+hi: रजिस्टर शुरू होने से पहले का स्टॉक एक बार भरा जाता है, वापस आया सामान या शुरुआती स्टॉक में।
+next: how much was the opening stock of mask | मास्क का शुरुआती स्टॉक कितना था
+
+== count help:count
+ask: stock count; stock counting; physical count; stock check; stock ki ginti; ginti; स्टॉक की गिनती; गिनती
+en: A **stock count** compares the store with the register. You count the goods and enter the number you found, with a reason. Sevarth corrects the stock by the difference and keeps the reason.
+en: Good habit: count the quick moving items every month, and everything before 31 March.
+hi: **स्टॉक की गिनती** से स्टोर और रजिस्टर का मिलान होता है। सामान गिनकर असली संख्या और कारण भरें। सेवार्थ अंतर को ठीक कर देता है और कारण रखता है।
+hi: अच्छी आदत: जल्दी निकलने वाला सामान हर महीने गिनें, और 31 मार्च से पहले सब कुछ।
+
+== minimum help:lists
+ask: minimum stock; minimum; reorder level; न्यूनतम स्टॉक
+en: The **minimum** is the smallest quantity you always want to have of an item. It is set at the item in Master data. When the stock is below it, the figure turns red and the item shows up when you ask what is low.
+hi: **न्यूनतम** यानी किसी सामान की वह सबसे कम संख्या जो हमेशा रहनी चाहिए। इसे मास्टर डाटा में सामान के साथ भरते हैं। स्टॉक इससे कम होने पर संख्या लाल दिखती है।
+next: show low stock items | कौन सा सामान कम है
+
+== returned live:returned help:received
+ask: returned goods; returns; goods returned; wapas saman; वापस सामान; वापसी
+en: **Returned goods** were sent out and came back, for example because too much was taken to a camp. They go back into the stock and are counted apart from new goods.
+hi: **वापस आया सामान** वह है जो भेजा गया था और लौट आया, जैसे शिविर में ज्यादा चला गया हो। वह फिर से स्टॉक में जुड़ता है और नए माल से अलग गिना जाता है।
+
+== gatepass live:gatepass help:sent
+ask: gate pass; gate passes; gatepass; गेट पास
+en: A **gate pass** is the paper that goes with the goods. It shows the date, the place, the items and quantities, and who issued it, with room for signatures. The gate checks the goods against it. Every entry of goods sent has one number of its own.
+hi: **गेट पास** वह कागज है जो सामान के साथ जाता है। उस पर तारीख, जगह, सामान, संख्या और किसने जारी किया लिखा होता है, और हस्ताक्षर की जगह होती है। गेट पर सामान इसी से मिलाया जाता है। भेजे सामान की हर एंट्री का अपना नंबर होता है।
+next: last 5 gate passes | आखिरी 5 गेट पास
+
+== vr live:vr help:vr
+ask: vr; vr number; vr no; voucher; voucher number; serial number; वीआर नंबर; वाउचर
+en: The **VR number** is the own number of each item line. The letters tell the kind (goods received, goods sent or stock count), then come the year and month, then the serial number of that month. Type it in the search box at the top to open the entry.
+hi: **VR नंबर** हर सामान की लाइन का अपना नंबर है। अक्षर बताते हैं कि क्या है (आया, भेजा या गिनती), फिर साल और महीना, फिर उस महीने का क्रम नंबर। ऊपर खोज में लिखें तो एंट्री खुल जाती है।
+
+== direct live:direct help:donate
+ask: direct donation; donate directly; direct; without stock; seedha daan; सीधा दान
+en: A **direct donation** is for goods that go straight to the people, for example at a donation drive. One entry writes both sides: the goods came in and the goods went out. So the stock stays the same and the donation still counts in every report.
+hi: **सीधा दान** उस सामान के लिए है जो सीधे लोगों को जाता है, जैसे दान शिविर में। एक ही एंट्री दोनों तरफ लिखती है: सामान आया और सामान गया। इसलिए स्टॉक वही रहता है और दान हर रिपोर्ट में गिना जाता है।
+next: direct donations this year | इस साल के सीधे दान
+
+== bulk help:grid
+ask: bulk stock; bulk stock add; bulk dispatch; bulk entry; bulk; grid; बल्क एंट्री; बल्क
+en: **Bulk entry** is a table like Excel for many items at once. Bulk stock add brings goods in, Bulk stock dispatch sends them out. Choose department, category and item in each row, or paste rows from Excel. If one row is wrong, it turns red and nothing is saved until it is right.
+hi: **बल्क एंट्री** एक्सेल जैसी टेबल है, जिसमें एक साथ बहुत सामान भरते हैं। एक से स्टॉक जुड़ता है, दूसरी से सामान भेजा जाता है। हर लाइन में विभाग, श्रेणी और सामान चुनें, या एक्सेल से लाइनें चिपकाएं। कोई लाइन गलत हो तो लाल हो जाती है, और ठीक होने तक कुछ सेव नहीं होता।
+
+== dispatch live:dispatch help:dispatch
+ask: dispatch; delivery; dispatch module; dispatch and delivery; डिस्पैच; डिलीवरी
+en: **Dispatch and delivery** follows the goods after the gate pass is made: still in the store, on the way with a vehicle and driver, or delivered. It does not change the stock; that already happened with the entry.
+hi: **डिस्पैच और डिलीवरी** में गेट पास बनने के बाद सामान पर नजर रहती है: अभी स्टोर में, वाहन और ड्राइवर के साथ रास्ते में, या पहुंच गया। इससे स्टॉक नहीं बदलता, वह एंट्री के समय ही बदल चुका है।
+next: what is not delivered yet | क्या अभी नहीं पहुंचा है
+
+== department live:department help:users
+ask: department; departments; विभाग
+en: A **department** owns a group of items, like the tabs of the old Excel sheet. A person sees and changes only the goods of their own departments. The admin sees all.
+hi: **विभाग** के पास अपना सामान होता है, जैसे पुरानी एक्सेल शीट के टैब। हर व्यक्ति सिर्फ अपने विभाग का सामान देखता और बदलता है। एडमिन सब देखता है।
+next: donation value by department this year | इस साल विभाग के हिसाब से दान का मूल्य
+
+== category live:category help:lists
+ask: category; categories; श्रेणी; श्रेणियां
+en: A **category** groups similar items inside a department, for example all woolen clothes. It makes long lists short and lets reports add up similar items.
+hi: **श्रेणी** एक जैसे सामान का समूह है, जैसे सभी ऊनी कपड़े। इससे लंबी सूची छोटी होती है और रिपोर्ट में एक जैसा सामान साथ जुड़ता है।
+next: quantity by category this year | इस साल श्रेणी के हिसाब से कितना दिया
+
+== master help:lists
+ask: master data; master; masters; dispatch master; item master; मास्टर डाटा; मास्टर
+en: **Master data** are the lists everybody chooses from: items, categories, departments, parties and people. **Dispatch master** has the places, vehicles and drivers. One place is then never written in three ways. Names that are no longer needed are switched off, not deleted.
+hi: **मास्टर डाटा** वे सूचियां हैं जिनमें से सब चुनते हैं: सामान, श्रेणी, विभाग, पार्टी और लोग। **डिस्पैच मास्टर** में जगह, वाहन और ड्राइवर हैं। इससे एक जगह तीन तरह से नहीं लिखी जाती। जो नाम काम का नहीं रहा उसे बंद करते हैं, मिटाते नहीं।
+
+== item live:item help:lists
+ask: items; item list; goods list; सामान की सूची
+en: An **item** is one kind of goods with its department, category, unit, price and, if you like, a minimum and a photo.
+hi: **सामान** की हर किस्म का अपना विभाग, श्रेणी, इकाई और कीमत होती है, और चाहें तो न्यूनतम और फोटो भी।
+next: top 5 items this year | इस साल के टॉप 5 सामान
+
+== place live:place help:lists
+ask: places; destination; destinations; place master; जगहें
+en: A **place** is where the goods go: a village, an office, a temple, a camp. Every gate pass has one, so you can see what each place got and which places got nothing.
+hi: **जगह** यानी जहां सामान जाता है: गांव, कार्यालय, मंदिर या शिविर। हर गेट पास में एक जगह होती है, इसलिए दिखता है कि किसे क्या मिला और किसे कुछ नहीं मिला।
+next: which places got nothing this year | इस साल किन जगहों को कुछ नहीं मिला
+
+== supplier live:supplier help:lists
+ask: supplier; suppliers; party; parties; vendor; vendors; पार्टी; सप्लायर
+en: A **party** or supplier is who the goods came from. It may stay empty in an entry and be added later. In the list of goods received you can show only the entries where the party is missing.
+hi: **पार्टी** या सप्लायर वह है जिससे माल आया। एंट्री में इसे खाली छोड़कर बाद में भर सकते हैं। आए सामान की सूची में सिर्फ वे एंट्रियां दिखा सकते हैं जिनमें पार्टी नहीं है।
+
+== price live:price help:rates
+ask: price; prices; item price; rate; rates; price history; कीमत; दाम; रेट
+en: The **price** of an item counts from a date to a date. If it changes, enter the new one with its first day; old entries keep their old price. The price history shows every change and who made it.
+hi: सामान की **कीमत** एक तारीख से दूसरी तारीख तक चलती है। बदलने पर नई कीमत उसकी पहली तारीख के साथ भरें; पुरानी एंट्रियों की कीमत वही रहती है। कीमत के इतिहास में हर बदलाव और किसने किया, दिखता है।
+next: prices of all items | सब सामान की कीमत
+
+== value live:value help:rates
+ask: donation value; value; value calculated; donation value calculated; मूल्य; दान का मूल्य
+en: The **donation value** is the quantity given multiplied by the price on that date. Goods without a price are missing in it, so check that every item has one.
+hi: **दान का मूल्य** यानी दी गई संख्या गुणा उस तारीख की कीमत। जिस सामान की कीमत नहीं है वह इसमें नहीं जुड़ता, इसलिए देख लें कि हर सामान की कीमत भरी है।
+
+== fy live:fy help:rates
+ask: financial year; fiscal year; fy; financial years; vittiya varsh; वित्तीय वर्ष; वित्तीय साल
+en: The **financial year** runs from 1 April to 31 March. All yearly figures follow it. When a year is checked it can be closed; then its entries and prices cannot change any more, unless it is opened again with a reason.
+hi: **वित्तीय वर्ष** 1 अप्रैल से 31 मार्च तक चलता है। साल के सभी आंकड़े इसी के हिसाब से हैं। जांच के बाद साल बंद कर सकते हैं; फिर उसकी एंट्रियां और कीमतें नहीं बदलतीं, जब तक कारण लिखकर फिर से न खोला जाए।
+next: compare this year with last year | इस साल की तुलना पिछले साल से करो
+
+== reports help:reports
+ask: report; reports; report module; reporting; रिपोर्ट; रिपोर्ट्स
+en: **Reports** are made from the entries, so they always agree with the stock. Which one to use:
+en: - What came in or went out: Goods received register, Goods sent register.
+en: - What each place or person got: Destination report, Person report.
+en: - Stock: Stock balance, Year-wise stock, Item ledger.
+en: - Value by year: Donation summary.
+en: - The old Excel sheet: Excel sheet report.
+en: - Anything else: Report builder, with your own rows, columns and chart.
+en: Each one can be saved as Excel or PDF.
+hi: **रिपोर्ट** एंट्रियों से बनती हैं, इसलिए हमेशा स्टॉक से मिलती हैं। कौन सी कब:
+hi: - क्या आया या गया: आए सामान का रजिस्टर, भेजे सामान का रजिस्टर।
+hi: - किस जगह या व्यक्ति को क्या मिला: जगह की रिपोर्ट, व्यक्ति की रिपोर्ट।
+hi: - स्टॉक: स्टॉक बैलेंस, साल के हिसाब से स्टॉक, सामान का खाता।
+hi: - साल का मूल्य: दान का सारांश।
+hi: - पुरानी एक्सेल शीट: एक्सेल शीट रिपोर्ट।
+hi: - बाकी सब: रिपोर्ट बिल्डर, अपनी लाइन, कॉलम और चार्ट के साथ।
+hi: हर रिपोर्ट एक्सेल या PDF में सेव होती है।
+
+== builder help:dashboard
+ask: report builder; custom report; own report; रिपोर्ट बिल्डर
+en: In the **Report builder** you make your own report: choose the rows, the columns, the figure and a chart, for example saris by place and year. You can switch the X and Y axis and save the report for next time.
+hi: **रिपोर्ट बिल्डर** में अपनी रिपोर्ट बनाते हैं: लाइन, कॉलम, आंकड़ा और चार्ट चुनें, जैसे जगह और साल के हिसाब से साड़ी। X और Y बदल सकते हैं और रिपोर्ट अगली बार के लिए सेव कर सकते हैं।
+
+== dashboard live:sent help:dashboard
+ask: dashboard; analytics; analysis; charts; data science; डैशबोर्ड; विश्लेषण
+en: The **Dashboard** is one page for people who decide. It says in plain sentences what the entries mean: how much was given, what grew or fell, which places and items matter most, unusual entries, and how long the stock will last. It can be printed for a meeting.
+hi: **डैशबोर्ड** फैसला लेने वालों के लिए एक पेज है। यह सीधी भाषा में बताता है कि एंट्रियों का क्या मतलब है: कितना दिया, क्या बढ़ा या घटा, कौन सी जगह और सामान सबसे अहम हैं, कौन सी एंट्री अलग लगती है, और स्टॉक कब तक चलेगा। मीटिंग के लिए छाप सकते हैं।
+next: what should i know about this year | इस साल की खास बातें बताओ
+
+== forecast help:dashboard
+ask: forecast; forecasting; forecast reliable; prediction; estimate; अनुमान; पूर्वानुमान
+en: The **forecast** looks at the same months of earlier years and says what will probably be given and needed. It is an estimate, not a promise. The Dashboard says how far it was off in tests, so always use your own judgement as well.
+hi: **अनुमान** पिछले सालों के इन्हीं महीनों को देखकर बताता है कि आगे कितना दिया जाएगा और कितनी जरूरत होगी। यह अंदाजा है, पक्की बात नहीं। डैशबोर्ड पर लिखा है कि जांच में कितना अंतर रहा, इसलिए अपनी समझ भी लगाएं।
+next: what should we order now | अभी क्या मंगाना चाहिए
+
+== users help:users
+ask: user; users; role; role admin; admin; admin role; admin rights; roles; rights; permission; permissions; roles and rights; roles permissions; access; यूजर; भूमिका; भूमिकाएं; अधिकार; अनुमति
+en: Two things decide what a person can do. The **role** says what: enter, correct, only look, see values, manage users. The **department** says with which goods. The admin sets both under Users, and can make new roles under Roles and permissions.
+en: Give each person an own login. Then the log shows who did what.
+hi: दो बातें तय करती हैं कि कौन क्या कर सकता है। **भूमिका** बताती है क्या: भरना, सुधारना, सिर्फ देखना, मूल्य देखना, यूजर संभालना। **विभाग** बताता है किस सामान के साथ। एडमिन दोनों चीजें यूजर में तय करता है, और नई भूमिका भी बना सकता है।
+hi: हर व्यक्ति को अपना लॉगिन दें। तभी लॉग में दिखेगा कि किसने क्या किया।
+
+== log help:log
+ask: log; logs; change log; audit; audit log; audit trail; लॉग; बदलाव का लॉग
+en: The **change log** keeps every change: who, when, the old and the new value. There is one for items, one for prices and one for entries. It cannot be changed or deleted in the system, and that is why the register can be trusted.
+hi: **बदलाव का लॉग** हर बदलाव रखता है: किसने, कब, पहले क्या था और अब क्या है। सामान, कीमत और एंट्रियों का अलग-अलग लॉग है। सिस्टम में इसे बदला या मिटाया नहीं जा सकता, इसीलिए रजिस्टर पर भरोसा किया जा सकता है।
+
+== backup help:data
+ask: backup; backups; data loss; data safe; data safety; बैकअप
+en: A **backup** is a copy of the whole register. Sevarth makes one by itself on every day it is used and keeps it for 30 days. That copy is on the same computer, so also set a second folder on another drive in Settings, and take a copy on a USB drive every week.
+hi: **बैकअप** पूरे रजिस्टर की कॉपी है। जिस दिन सिस्टम चलता है, सेवार्थ अपने आप एक बैकअप बनाता है और 30 दिन रखता है। वह उसी कंप्यूटर पर है, इसलिए सेटिंग्स में दूसरी ड्राइव का फोल्डर भी दें, और हर हफ्ते USB में कॉपी लें।
+
+== import help:data
+ask: import; export; import export; excel import; excel export; इंपोर्ट; एक्सपोर्ट
+en: **Import** brings many entries in from Excel: download the empty sheet, fill it in, choose the file, check every row, save. **Export** is on every list and report as Excel or PDF.
+hi: **इंपोर्ट** से एक्सेल की बहुत सी एंट्रियां एक साथ आती हैं: खाली शीट डाउनलोड करें, भरें, फाइल चुनें, हर लाइन जांचें, सेव करें। **एक्सपोर्ट** हर सूची और रिपोर्ट पर एक्सेल या PDF में है।
+
+== sheet help:sheet
+ask: excel sheet; old sheet; excel sheet report; sheet report; एक्सेल शीट
+en: The **Excel sheet report** is the old sheet, made from the entries: the same tabs, headings and formulas, one tab for each department. Changes in the downloaded file do not come back into Sevarth.
+hi: **एक्सेल शीट रिपोर्ट** वही पुरानी शीट है, जो एंट्रियों से बनती है: वही टैब, वही शीर्षक और फॉर्मूले, हर विभाग का एक टैब। डाउनलोड की गई फाइल में किए बदलाव सेवार्थ में वापस नहीं आते।
+
+== photos help:photos
+ask: photo; photos; picture; pictures; image; images; फोटो; तस्वीर
+en: **Photos** can be added to every entry, item, place and person. A photo of the handing over proves the donation, and a photo of an item helps new staff. On a phone the button opens the camera. Photos are part of the backup.
+hi: **फोटो** हर एंट्री, सामान, जगह और व्यक्ति में जोड़ सकते हैं। सामान देते समय की फोटो दान का सबूत है, और सामान की फोटो नए कर्मचारी की मदद करती है। फोन में बटन से कैमरा खुलता है। फोटो बैकअप में भी रहते हैं।
+
+== draft live:draft help:sent
+ask: draft; drafts; ड्राफ्ट
+en: A **draft** is an entry you have not finished. It does not change the stock and counts in no report until it is saved.
+hi: **ड्राफ्ट** वह एंट्री है जो अभी पूरी नहीं हुई। सेव होने तक उससे न स्टॉक बदलता है, न वह किसी रिपोर्ट में गिनी जाती है।
+
+== approval help:review
+ask: approval; approve; approval flow; approval step; मंजूरी; अप्रूवल
+en: With **approval** a second person checks goods sent before they leave. The admin can switch this step on or off in Settings. When it is off, each entry counts as soon as it is saved.
+hi: **मंजूरी** में भेजने से पहले दूसरा व्यक्ति सामान की जांच करता है। एडमिन इसे सेटिंग्स में चालू या बंद कर सकता है। बंद होने पर हर एंट्री सेव होते ही गिनी जाती है।
+
+== search help:search
+ask: search; filter; filters; search box; खोज; फिल्टर
+en: The **search box** at the top finds VR numbers, bills, gate passes and items. Every list has a search of its own that reacts while you type, and Filter by column for single columns. Press a heading to sort.
+hi: ऊपर का **खोज** बॉक्स VR नंबर, बिल, गेट पास और सामान ढूंढता है। हर सूची में अपनी खोज है जो लिखते ही काम करती है, और हर कॉलम का फिल्टर भी। शीर्षक दबाने से क्रम बदलता है।
+
+== assistant help:assistant
+ask: assistant; ai; chat; chatbot; ask ai; how you work; you work; your brain; your knowledge; सहायक; एआई; चैटबॉट
+en: I read your question, find the names, dates and the kind of question in it, and count the answer from the entries. I do not guess figures. I also know what each part of Sevarth is for and some practical advice for donation work.
+en: I can only read. I cannot add, change or delete an entry, and I show each person only what they may see.
+hi: मैं आपका सवाल पढ़ता हूँ, उसमें नाम, तारीख और सवाल का प्रकार पहचानता हूँ, और जवाब एंट्रियों से गिनता हूँ। मैं आंकड़ों का अंदाजा नहीं लगाता। सेवार्थ का हर हिस्सा किस काम का है और दान के काम की कुछ व्यावहारिक सलाह भी मुझे पता है।
+hi: मैं सिर्फ पढ़ सकता हूँ। एंट्री जोड़, बदल या मिटा नहीं सकता, और हर व्यक्ति को वही दिखाता हूँ जो वह देख सकता है।
+
+== privacy talk help:assistant
+ask: who see my questions; who see chat; my questions private; private; privacy; data safe; data secure; data surakshit; data kitna surakshit; डाटा सुरक्षित; data stored; where data stored; data kept; where data; who see my data; who see what i ask; data private; data leave; data go internet; गोपनीय; निजी
+en: Only you see your conversations. Your questions and the data stay on this computer, unless the admin has chosen an online AI service in Settings. Then questions in unusual words go to that service.
+en: A backup is made on every day the system is used. Keep a second copy on another drive.
+hi: आपकी बातचीत सिर्फ आपको दिखती है। सवाल और डाटा इसी कंप्यूटर पर रहते हैं, जब तक एडमिन ने सेटिंग्स में ऑनलाइन AI सेवा न चुनी हो। तब अलग तरह के सवाल उस सेवा को जाते हैं।
+hi: जिस दिन सिस्टम चलता है, उस दिन बैकअप बनता है। दूसरी कॉपी किसी और ड्राइव पर रखें।
+
+== trust talk help:assistant
+ask: are you always right; always right; always correct; can i trust you; trust you; trust answer; know everything; you know everything; make mistakes; you make mistakes; भरोसा
+en: The figures are counted from the entries, so they are as right as the entries. But I can misread a question. Look at the line under the answer: it names the item, place and dates that were counted. For an important decision, compare with the report.
+hi: आंकड़े एंट्रियों से गिने जाते हैं, इसलिए जितनी सही एंट्री, उतना सही जवाब। पर मैं सवाल गलत समझ सकता हूँ। जवाब के नीचे की लाइन देखें: वहां सामान, जगह और तारीख लिखी है। बड़े फैसले से पहले रिपोर्ट से मिला लें।
+
+# ---------------------------------------------------------------- practical advice
+
+== storing advice live:stock
+ask: store clothes; store blankets; store goods; store woolen; protect clothes; protect blankets; protect goods; storing; storage; keep clothes safe; keep blankets safe; keep goods safe; safe insects; insects; moth; kide; kida; keede; godown; warehouse; kapde rakhe; kambal rakhe; saman rakhe; saman kharab na; kharab na; surakshit; भंडारण; कपड़े रखें; कंबल रखें; सामान रखें; कीड़े; गोदाम
+en: To keep clothes and blankets in good condition:
+en: - Keep them dry: on racks or pallets, away from the floor and outer walls.
+en: - Pack only clean and dry goods, in closed bags or cartons.
+en: - Against insects use neem leaves or naphthalene balls, not touching the cloth, and away from food and children.
+en: - Write item, size, quantity and date on each carton, and give out the oldest first.
+en: - Open and air woolens every few months, and look at them before the winter.
+en: - Keep a fire extinguisher near, and no smoking.
+hi: कपड़े और कंबल अच्छे रखने के लिए:
+hi: - सूखी जगह रखें: रैक या पैलेट पर, फर्श और बाहरी दीवार से दूर।
+hi: - सिर्फ साफ और सूखा सामान बंद थैलों या कार्टन में पैक करें।
+hi: - कीड़ों के लिए नीम की पत्ती या नेफ्थलीन की गोली रखें, कपड़े से अलग, और खाने व बच्चों से दूर।
+hi: - हर कार्टन पर सामान, साइज, संख्या और तारीख लिखें, और सबसे पुराना पहले दें।
+hi: - ऊनी कपड़ों को कुछ महीनों में हवा लगाएं, और सर्दी से पहले देख लें।
+hi: - पास में आग बुझाने का यंत्र रखें, और धूम्रपान मना रखें।
+
+== camp advice help:donate
+ask: donation camp; camp; donation drive; drive; distribution drive; distribution day; plan distribution; plan donation; plan camp; organise donation; organize donation; organise camp; organize camp; conduct camp; prepare camp; camp taiyari; shivir; शिविर की योजना; शिविर; कैंप; दान अभियान; शिविर में ध्यान; शिविर में बातों
+en: A plan for a donation camp:
+en: 1. **Two weeks before**: agree on place and date with someone from there. Ask how many families there are and what they need.
+en: 2. **One week before**: check the stock, pack by size, and keep about 5 to 10% extra.
+en: 3. **The day before**: print the gate pass, arrange vehicle and driver, and give each helper one task.
+en: 4. **On the day**: one counter to write names, one to hand over. Serve old people, people with disabilities and mothers with small children first. Have water and shade.
+en: 5. **After it**: count what is left, enter it as returned goods, add photos, and write down what was missing.
+en: If the goods go there without being stocked, use **Donate directly**.
+hi: दान शिविर की योजना:
+hi: 1. **दो हफ्ते पहले**: वहां के किसी व्यक्ति के साथ जगह और तारीख तय करें। पूछें कि कितने परिवार हैं और क्या चाहिए।
+hi: 2. **एक हफ्ते पहले**: स्टॉक देखें, साइज के हिसाब से पैक करें, और करीब 5 से 10% ज्यादा रखें।
+hi: 3. **एक दिन पहले**: गेट पास छापें, वाहन और ड्राइवर तय करें, और हर सहयोगी को एक काम दें।
+hi: 4. **उस दिन**: एक काउंटर पर नाम लिखें, दूसरे पर सामान दें। बुजुर्ग, दिव्यांग और छोटे बच्चों वाली माताओं को पहले दें। पानी और छाया रखें।
+hi: 5. **बाद में**: बचा सामान गिनें, उसे वापस आया सामान में भरें, फोटो जोड़ें, और जो कमी रही वह लिख लें।
+hi: अगर सामान स्टॉक में रखे बिना सीधे जाता है, तो **सीधा दान** इस्तेमाल करें।
+next: where can we donate next month | अगले महीने कहां दान कर सकते हैं
+
+== choose advice
+ask: twice; taking twice; same person twice; double; duplicate; do baar; दो बार; distribution fair; fair distribution; decide people; decide who; which people need; choose whom; choose who; choose place; choose places; choose beneficiaries; select beneficiaries; beneficiary; beneficiaries; needy; needy people; whom to help; who needs; fair; fairly; fairness; equal distribution; jaruratmand; zaruratmand; kise chune; लाभार्थी; जरूरतमंद; बुजुर्ग; बुजुर्गों; old people; elderly; किसे चुनें; निष्पक्ष
+en: To choose fairly who gets goods:
+en: - Ask people who know the village: teacher, ASHA worker, panchayat. Ask more than one.
+en: - Put first: old people living alone, widows, people with disabilities, families with small children, people without regular work.
+en: - Keep the same rule for everybody and say it openly.
+en: - Look at which places got nothing for long, not only at who asks the loudest.
+en: - Write down place and person in each entry, so nobody is served twice while others wait.
+hi: सामान सही लोगों तक पहुंचे, इसके लिए:
+hi: - गांव को जानने वालों से पूछें: शिक्षक, आशा कार्यकर्ता, पंचायत। एक से ज्यादा लोगों से पूछें।
+hi: - पहले इन्हें दें: अकेले रहने वाले बुजुर्ग, विधवाएं, दिव्यांग, छोटे बच्चों वाले परिवार, जिनके पास पक्का काम नहीं।
+hi: - सबके लिए एक ही नियम रखें और उसे खुलकर बताएं।
+hi: - देखें कि किस जगह को लंबे समय से कुछ नहीं मिला, सिर्फ यह नहीं कि कौन ज्यादा मांगता है।
+hi: - हर एंट्री में जगह और व्यक्ति लिखें, ताकि किसी को दो बार न मिले और कोई छूटे नहीं।
+next: which places got nothing this year | इस साल किन जगहों को कुछ नहीं मिला
+
+== records advice
+ask: keep records; old records; saving records; keep register; record keeping; maintain records; maintain register; why record; why entry; good data; better data; improve data; reduce mistakes; avoid mistakes; fewer mistakes; mistakes entries; galti kam; correct data entry; data entry; hisab rakhna; hisab kyon; रिकॉर्ड रखें; हिसाब रखें; हिसाब
+en: Good records protect you and the donation: you can prove what was given, see what is missing, and plan the next year. What helps:
+en: - Enter goods on the same day, not from memory later.
+en: - Always choose the place and the person who took the goods.
+en: - One person, one login.
+en: - Add a photo or the bill.
+en: - Correct a mistake with a reason instead of making a second entry.
+en: - Compare stock and store once a month.
+hi: अच्छा रिकॉर्ड आपकी और दान की रक्षा करता है: आप साबित कर सकते हैं कि क्या दिया, देख सकते हैं कि क्या कम है, और अगले साल की योजना बना सकते हैं। इससे मदद मिलती है:
+hi: - एंट्री उसी दिन भरें, बाद में याद करके नहीं।
+hi: - जगह और सामान लेने वाले का नाम हमेशा चुनें।
+hi: - एक व्यक्ति, एक लॉगिन।
+hi: - फोटो या बिल जोड़ें।
+hi: - गलती को कारण लिखकर सुधारें, दूसरी एंट्री न बनाएं।
+hi: - महीने में एक बार स्टॉक और स्टोर का मिलान करें।
+next: are there any unusual entries | क्या कोई एंट्री अलग लगती है
+
+== winter advice live:stock
+ask: winter donation; winter distribution; winter preparation; prepare winter; winter plan; winter; cold weather; thand; sardi taiyari; sardi; सर्दी की तैयारी; सर्दी
+en: For the winter, start early:
+en: - **August to September**: look at what was given last winter and what is in stock, then order blankets and woolens.
+en: - **October**: check the quality and sort by size.
+en: - **November to January**: give out, far and cold places first, before the coldest weeks.
+en: - **February**: count what is left, air it and pack it clean.
+en: Old people and small children feel the cold most. Blankets, caps, socks and shawls help them best.
+hi: सर्दी की तैयारी जल्दी शुरू करें:
+hi: - **अगस्त से सितंबर**: देखें कि पिछली सर्दी में क्या दिया और स्टॉक में क्या है, फिर कंबल और ऊनी कपड़े मंगाएं।
+hi: - **अक्टूबर**: क्वालिटी जांचें और साइज के हिसाब से अलग करें।
+hi: - **नवंबर से जनवरी**: बांटें, दूर और ठंडी जगहों को पहले, सबसे ठंडे हफ्तों से पहले।
+hi: - **फरवरी**: बचा सामान गिनें, हवा लगाएं और साफ करके रखें।
+hi: बुजुर्गों और छोटे बच्चों को ठंड सबसे ज्यादा लगती है। कंबल, टोपी, मोजे और शॉल उनके सबसे काम आते हैं।
+next: woolen clothes given last winter | पिछली सर्दी में कितने ऊनी कपड़े दिए
+
+== ordering advice
+ask: how much to order; order quantity; plan purchase; purchase planning; when to order; avoid shortage; avoid stock out; shortage; overstock; कमी से बचें
+en: To order the right quantity:
+en: - Start from what was given in the same months of last year, not from a feeling.
+en: - Take off what is in stock, and add about 10% for the unexpected.
+en: - Order early enough for the time the party needs to deliver.
+en: - For goods that expire, order less but more often.
+en: Ask me "what should we order now" and I work out the need for 12 months for each item.
+hi: सही मात्रा मंगाने के लिए:
+hi: - पिछले साल इन्हीं महीनों में जो दिया, उससे शुरू करें, अंदाजे से नहीं।
+hi: - जो स्टॉक में है उसे घटाएं, और करीब 10% ज्यादा रखें।
+hi: - पार्टी को माल भेजने में जितना समय लगता है, उतना पहले मंगाएं।
+hi: - जिस सामान की तारीख खत्म होती है, वह कम लेकिन बार-बार मंगाएं।
+hi: मुझसे पूछें "अभी क्या मंगाना चाहिए", मैं हर सामान की 12 महीने की जरूरत निकाल दूंगा।
+next: what should we order now | अभी क्या मंगाना चाहिए
+
+== quality advice
+ask: check quality; quality check; check goods arrive; check when goods come; check goods received; check masks; check clothes; check blankets; goods arrive; saman aaye; saman check; quality; inspect goods; goods quality; damaged goods; damaged; damaged clothes; torn; kharab; defective; expiry; expired; expiry date; क्वालिटी; खराब सामान; एक्सपायरी
+en: When goods come in:
+en: - Count them and compare with the bill before the driver leaves.
+en: - Open some cartons from different places, not only the top one. Look at cloth, stitching, size and colour.
+en: - For masks, medicine or food supplements look at the expiry date, and give out first what expires first.
+en: - Put damaged goods aside, take a photo and tell the party at once.
+en: - Never give out expired health goods. Take them out of the stock with a stock count and the reason.
+hi: माल आने पर:
+hi: - ड्राइवर के जाने से पहले गिनें और बिल से मिलाएं।
+hi: - अलग-अलग जगह से कुछ कार्टन खोलें, सिर्फ ऊपर वाला नहीं। कपड़ा, सिलाई, साइज और रंग देखें।
+hi: - मास्क, दवा या पोषण की चीजों की एक्सपायरी देखें, और जो पहले खत्म हो वह पहले दें।
+hi: - खराब माल अलग रखें, फोटो लें और पार्टी को तुरंत बताएं।
+hi: - एक्सपायर हुआ स्वास्थ्य का सामान कभी न बांटें। कारण लिखकर स्टॉक की गिनती से उसे निकालें।
+
+== transport advice help:dispatch
+ask: transport; transportation; loading; vehicle loading; send goods safely; safe delivery; परिवहन; लोडिंग
+en: For the way from the store to the people:
+en: - Load against the gate pass: one reads, one counts.
+en: - Cover the goods against rain, heavy cartons at the bottom.
+en: - Give the driver the gate pass, the name and the phone number of the person there.
+en: - Ask the receiver to count and sign. Then mark the gate pass as delivered.
+hi: स्टोर से लोगों तक सामान पहुंचाने के लिए:
+hi: - गेट पास से मिलाकर लोड करें: एक पढ़े, एक गिने।
+hi: - बारिश से बचाने के लिए ढकें, भारी कार्टन नीचे रखें।
+hi: - ड्राइवर को गेट पास, और वहां के व्यक्ति का नाम व फोन नंबर दें।
+hi: - लेने वाले से गिनकर हस्ताक्षर कराएं। फिर गेट पास को पहुंच गया दर्ज करें।
+
+== control advice help:log
+ask: prevent theft; theft; stealing; misuse; fraud; prevent misuse; control goods; goods missing; missing goods; lost; chori; चोरी; दुरुपयोग; गड़बड़ी
+en: To keep goods from getting lost or misused:
+en: - Nothing leaves without a gate pass.
+en: - The person who enters is not the only one who hands out.
+en: - Everyone uses an own login, never a shared one.
+en: - Count some items without telling anyone before.
+en: - Look at the change log and at unusual entries once a month.
+en: If something is missing, first look for a forgotten entry before you suspect anybody.
+hi: सामान खोने या गलत इस्तेमाल से बचाने के लिए:
+hi: - गेट पास के बिना कुछ बाहर न जाए।
+hi: - जो एंट्री करे, सिर्फ वही सामान न दे।
+hi: - हर कोई अपना लॉगिन इस्तेमाल करे, साझा नहीं।
+hi: - कुछ सामान बिना बताए गिनें।
+hi: - महीने में एक बार बदलाव का लॉग और अलग लगने वाली एंट्रियां देखें।
+hi: कुछ कम मिले तो किसी पर शक करने से पहले देखें कि कोई एंट्री छूटी तो नहीं।
+next: are there any unusual entries | क्या कोई एंट्री अलग लगती है
+
+== volunteers advice
+ask: volunteer; volunteers; helpers; manage volunteers; train staff; training; new staff; team; स्वयंसेवक; सहयोगी; प्रशिक्षण; नया कर्मचारी
+en: For helpers and new staff:
+en: - Give each one a single clear task: writing, counting, handing over, queue.
+en: - Explain the rule who gets how much before it starts.
+en: - Ask them to speak politely and never to push or shame anybody.
+en: - New staff first enter three drafts in Sevarth while someone looks on. The help pages explain each step.
+hi: सहयोगियों और नए कर्मचारियों के लिए:
+hi: - हर एक को एक साफ काम दें: लिखना, गिनना, देना, लाइन संभालना।
+hi: - शुरू होने से पहले बताएं कि किसे कितना मिलेगा।
+hi: - सबसे आदर से बात करें, किसी को धक्का न दें, न शर्मिंदा करें।
+hi: - नया कर्मचारी पहले किसी के सामने तीन ड्राफ्ट भरे। मदद के पेज में हर कदम लिखा है।
+
+== consent advice help:photos
+ask: photo people; take photo people; photo permission; photo children; consent; photo beneficiaries; फोटो की अनुमति; लोगों की फोटो
+en: Before you photograph people who receive goods, ask them, and accept a no. For children ask the parents. Photograph the handing over with dignity, not the need. Do not write names and addresses under pictures that are shown outside.
+hi: सामान लेने वालों की फोटो लेने से पहले पूछें, और मना करें तो मान लें। बच्चों के लिए माता-पिता से पूछें। फोटो में सम्मान दिखे, मजबूरी नहीं। बाहर दिखाई जाने वाली फोटो पर नाम और पता न लिखें।
+
+== meeting advice help:dashboard
+ask: present management; present boss; present; presentation; meeting; show management; show boss; show higher authority; higher authorities; report management; मीटिंग; प्रस्तुति
+en: For a meeting with the management:
+en: 1. Open the Dashboard, choose the year, and print it.
+en: 2. Begin with three figures: what was given, its value, and how many places were reached.
+en: 3. Say what changed against last year, and why.
+en: 4. Show one problem, for example places that got nothing, and your proposal.
+en: 5. End with what you need: money, goods or people.
+en: Ask me for "summary of this year" and "why did donations change this year" to prepare.
+hi: प्रबंधन के साथ मीटिंग के लिए:
+hi: 1. डैशबोर्ड खोलें, साल चुनें और छापें।
+hi: 2. तीन आंकड़ों से शुरू करें: कितना दिया, उसका मूल्य, और कितनी जगह पहुंचे।
+hi: 3. बताएं कि पिछले साल से क्या बदला, और क्यों।
+hi: 4. एक समस्या दिखाएं, जैसे किन जगहों को कुछ नहीं मिला, और अपना सुझाव दें।
+hi: 5. अंत में बताएं कि क्या चाहिए: पैसा, सामान या लोग।
+hi: तैयारी के लिए मुझसे "इस साल का सारांश" और "इस साल दान क्यों बदला" पूछें।
+next: give me a summary of this year | इस साल का सारांश दो
+
+== impact advice
+ask: impact; measure impact; improve donation; better donation; improve distribution; do better; improve; improvement; सुधार; असर
+en: Ways to make the donations better:
+en: - Ask receivers a month later: was it used, did the size fit, what was missing?
+en: - Compare the places: who got much every year, who got nothing?
+en: - Give what the season needs, just before it begins.
+en: - Fewer kinds of goods in good quality often help more than many small things.
+en: - Write down what you learn after each camp, so next year starts from there.
+hi: दान को और बेहतर करने के तरीके:
+hi: - एक महीने बाद पूछें: काम आया, साइज ठीक था, क्या कमी रही?
+hi: - जगहों की तुलना करें: किसे हर साल ज्यादा मिला, किसे कुछ नहीं?
+hi: - मौसम शुरू होने से ठीक पहले वह दें जिसकी जरूरत है।
+hi: - अच्छी क्वालिटी की कम चीजें अक्सर बहुत सी छोटी चीजों से ज्यादा काम आती हैं।
+hi: - हर शिविर के बाद सीखी बात लिखें, ताकि अगला साल वहीं से शुरू हो।
+next: which places got nothing this year | इस साल किन जगहों को कुछ नहीं मिला
+
+== tax advice
+ask: 80g; csr; income tax; tax benefit; gst; tax; law; legal; टैक्स; कानून
+en: Questions about 80G, CSR, GST or other law are for your accountant or lawyer; the rules change and I cannot look them up. I can give you the figures they will ask for: quantities, values, places and dates of every donation, as Excel or PDF from Reports.
+hi: 80G, CSR, GST या कानून के सवाल अपने अकाउंटेंट या वकील से पूछें; नियम बदलते रहते हैं और मैं उन्हें देख नहीं सकता। जो आंकड़े वे मांगेंगे वह मैं दे सकता हूँ: हर दान की संख्या, मूल्य, जगह और तारीख, रिपोर्ट से एक्सेल या PDF में।
+next: donation value by year | साल के हिसाब से दान का मूल्य
+
+== whydonate advice live:sent
+ask: donation important; clothing important; clothes donation important; importance donation; why donate; why donation; why give; help poor; help poor people; poor people; charity; daan mahatva; daan jaruri; दान जरूरी; दान का महत्व; गरीबों की मदद
+en: Warm clothes, notebooks or hygiene goods are small things for a big company, but they decide whether somebody sleeps warm, goes to school or stays healthy. A donation helps most when three things are right: the **right goods**, at the **right time**, for the people who **need them most**.
+en: That is what this register is for: it shows who was helped, who was left out, and what is needed next.
+hi: गर्म कपड़े, नोटबुक या स्वच्छता का सामान बड़ी संस्था के लिए छोटी चीजें हैं, पर इन्हीं से तय होता है कि कोई ठंड से बचे, स्कूल जाए या स्वस्थ रहे। दान सबसे ज्यादा तब काम आता है जब तीन बातें सही हों: **सही सामान**, **सही समय** पर, उन लोगों को जिन्हें **सबसे ज्यादा जरूरत** है।
+hi: यह रजिस्टर इसीलिए है: इससे दिखता है कि किसकी मदद हुई, कौन छूट गया, और आगे क्या चाहिए।
+next: which places got nothing this year | इस साल किन जगहों को कुछ नहीं मिला
+
+# ---------------------------------------------------------------- talk
+
+== newhere talk help:start
+ask: i am new; i am new here; new here; where start; where begin; how start; what first; what do first; start learning; learn sevarth; learn system; main naya hu; kahan se shuru; मैं नया हूं; कहां से शुरू
+en: Welcome! A good way to start:
+en: 1. Look at **Stock**: that is what is in the store now.
+en: 2. Open one entry of **Goods sent** and read it: date, place, items, gate pass.
+en: 3. Make an entry yourself and press **Save as draft**. A draft changes nothing, so you can practise.
+en: 4. Ask me whenever a word is unknown, for example "what is a VR number".
+hi: स्वागत है! शुरू ऐसे करें:
+hi: 1. **स्टॉक** देखें: अभी स्टोर में यही है।
+hi: 2. **भेजे सामान** की एक एंट्री खोलकर पढ़ें: तारीख, जगह, सामान, गेट पास।
+hi: 3. खुद एक एंट्री भरें और **ड्राफ्ट में सेव** करें। ड्राफ्ट से कुछ नहीं बदलता, इसलिए अभ्यास कर सकते हैं।
+hi: 4. कोई शब्द समझ न आए तो मुझसे पूछें, जैसे "VR नंबर क्या है"।
+next: what is a gate pass | गेट पास क्या है
+
+== ourwork talk live:sent help:start
+ask: our work; about our work; what we do; what we do here; about us; about our organisation; about our organization; about our trust; hamara kaam; हमारा काम; हमारी संस्था
+en: Going by the register, your organisation gives goods to people for free: clothes, blankets, notebooks, hygiene goods and more, to villages, offices, temples and camps. Every gift is written down with date, place and quantity.
+hi: रजिस्टर के हिसाब से आपकी संस्था लोगों को मुफ्त सामान देती है: कपड़े, कंबल, नोटबुक, स्वच्छता का सामान और बहुत कुछ, गांवों, कार्यालयों, मंदिरों और शिविरों को। हर दान तारीख, जगह और संख्या के साथ लिखा जाता है।
+next: top 5 places this year | इस साल की टॉप 5 जगहें
+
+== interesting talk live:findings help:dashboard
+ask: something interesting; interesting; interesting fact; surprise me; something new; tell me something; say something; what to ask; know what to ask; kuch batao; kuch naya batao; kuch interesting; kya poochu; कुछ बताओ; कुछ नया बताओ; क्या पूछूं
+en: Here is something from your register:
+hi: आपके रजिस्टर से एक बात:
+next: what should i know about this year | इस साल की खास बातें बताओ
+
+== opinion talk
+ask: your opinion; what you think; you think; what would you do; aapki ray; aapki raay; आपकी राय
+en: I have no opinion of my own, but I can show what speaks for and against something. For a decision ask me for the figures, for example which places got nothing, what runs out soon, or what changed since last year.
+hi: मेरी अपनी राय नहीं होती, पर मैं दिखा सकता हूँ कि किसी बात के पक्ष और विपक्ष में क्या है। फैसले के लिए आंकड़े पूछें, जैसे किसे कुछ नहीं मिला, क्या जल्दी खत्म होगा, या पिछले साल से क्या बदला।
+
+== personal talk
+ask: i love you; love you; marry me; how old are you; your age; where are you from; where you live; do you sleep; do you eat; are you married; aapki umar; kahan rehte ho; आपकी उम्र; कहां रहते हो
+en: That is kind of you to ask. I am a program without age, home or family. I live on this computer and read the register all day.
+hi: पूछने के लिए धन्यवाद। मैं एक प्रोग्राम हूँ, मेरी न उम्र है, न घर, न परिवार। मैं इसी कंप्यूटर में रहता हूँ और दिन भर रजिस्टर पढ़ता हूँ।
+
+== helpme talk
+ask: help; need help; confused; i am confused; do not understand anything; samajh nahi aa raha; help me; madad; madad chahiye; मदद; मदद चाहिए; सहायता
+en: Of course. What is it about?
+en: - **A figure**: "how many saris went to Babina this year"
+en: - **How to do something**: "how do I enter goods received"
+en: - **What something is**: "what is a gate pass"
+en: - **Advice**: "tips for a donation camp"
+en: Just type it in your own words.
+hi: जरूर। किस बारे में?
+hi: - **कोई आंकड़ा**: "इस साल बबीना को कितनी साड़ी दी"
+hi: - **कोई काम कैसे करें**: "आया सामान कैसे भरें"
+hi: - **कुछ क्या है**: "गेट पास क्या है"
+hi: - **सलाह**: "दान शिविर की सलाह दो"
+hi: बस अपने शब्दों में लिखें।
+
+== cando talk
+ask: what you do; what you doing; your job; your role; what can you do; what else can you do; what do you know; what can i ask; kya kar sakte; kya puchu; क्या कर सकते
+en: You can ask me four kinds of things:
+en: - **Figures**: totals, stock on any date, comparisons, top places, prices, who got nothing, what to order.
+en: - **Suggestions**: where to donate next, and what.
+en: - **Sevarth itself**: what each part is for and how to use it.
+en: - **Donation work**: storing, camps, choosing people, quality, records, winter.
+en: I understand Hindi, English and Hindi in English letters, and short follow-up questions such as "and last year?".
+hi: आप मुझसे चार तरह की बातें पूछ सकते हैं:
+hi: - **आंकड़े**: कुल, किसी भी तारीख का स्टॉक, तुलना, टॉप जगहें, कीमत, किसे कुछ नहीं मिला, क्या मंगाना है।
+hi: - **सुझाव**: अगला दान कहां और क्या।
+hi: - **सेवार्थ**: हर हिस्सा किस काम का है और कैसे चलाएं।
+hi: - **दान का काम**: रखना, शिविर, लोगों का चुनाव, क्वालिटी, रिकॉर्ड, सर्दी।
+hi: मैं हिंदी, अंग्रेज़ी और रोमन हिंदी समझता हूँ, और छोटे सवाल भी, जैसे "और पिछले साल?"।
+
+== name talk
+ask: your name; who are you; introduce yourself; about yourself; tumhara naam; aapka naam; kaun ho; आपका नाम; तुम्हारा नाम; कौन हो
+en: I am the assistant of Sevarth. I know the register: what came in, what was given, to whom, and what is left. I also explain the software and help with donation work.
+hi: मैं सेवार्थ का सहायक हूँ। मुझे रजिस्टर की जानकारी है: क्या आया, क्या दिया, किसे दिया और क्या बचा। मैं सॉफ्टवेयर समझाता हूँ और दान के काम में भी मदद करता हूँ।
+
+== maker talk
+ask: who made you; who created you; who built you; who developed you; who made sevarth; who made software; who created software; created software; who developed software; who built software; kisne banaya; किसने बनाया
+en: I was made as part of Sevarth, for your organisation's donation register. Who looks after it here? Your admin can tell you.
+hi: मुझे सेवार्थ के हिस्से के रूप में, आपकी संस्था के दान रजिस्टर के लिए बनाया गया है। यहां इसे कौन संभालता है, यह आपका एडमिन बता सकता है।
+
+== languages talk
+ask: which language; what language; languages; speak hindi; speak english; talk hindi; hindi me bolo; hindi me baat; हिंदी में बोलो; भाषा
+en: I understand Hindi, English and Hindi in English letters. I answer in the language of your question. Other languages I do not know yet.
+hi: मैं हिंदी, अंग्रेज़ी और रोमन हिंदी समझता हूँ। जिस भाषा में पूछेंगे उसी में जवाब दूंगा। बाकी भाषाएं अभी नहीं आतीं।
+
+== chat talk
+ask: can we talk; talk to me; let us talk; lets talk; chat with me; bored; i am bored; baat karo; baat karni; bor ho; बात करो; बात करनी; बोर हो
+en: Gladly. I know this register best, so here is something to look at: ask "what should I know about this year", "which place got the most ever", or "what happened one year ago". Or tell me what you are working on today.
+hi: जरूर। मुझे सबसे ज्यादा इस रजिस्टर की जानकारी है, तो यह देखें: "इस साल की खास बातें बताओ" या "सबसे ज्यादा किस जगह दिया"। या बताइए कि आज आप किस काम पर हैं।
+
+== joke talk loose
+ask: joke; funny; story; kahani; कहानी; make me laugh; chutkula; चुटकुला; हंसाओ
+pick: yes
+en: Why did the blanket get a promotion? It had everything covered.
+en: The store keeper counted the saris three times and got three results. Sevarth counted once and went for tea.
+en: What did the gate pass say to the truck? You are going nowhere without me.
+hi: कंबल को तरक्की क्यों मिली? क्योंकि उसने सब कुछ कवर कर लिया था।
+hi: स्टोर वाले ने साड़ियां तीन बार गिनीं और तीन जवाब आए। सेवार्थ ने एक बार गिना और चाय पीने चला गया।
+hi: गेट पास ने ट्रक से क्या कहा? मेरे बिना तुम कहीं नहीं जा सकते।
+
+== motivate talk
+ask: motivate me; motivation; inspire me; inspiration; quote; good thought; thought day; suvichar; सुविचार; प्रेरणा
+pick: yes
+en: Each entry you make stands for a person who was warm, dressed or able to study a little better. That is worth doing well.
+en: A small gift at the right time helps more than a big one too late.
+en: Careful work that nobody sees is what makes others trust the whole.
+hi: आपकी हर एंट्री के पीछे एक इंसान है, जिसे गर्माहट मिली, कपड़ा मिला या पढ़ाई में मदद मिली। यह काम मन से करने लायक है।
+hi: सही समय पर दी गई छोटी मदद, देर से मिली बड़ी मदद से ज्यादा काम आती है।
+hi: जो काम ध्यान से होता है और किसी को दिखता नहीं, उसी से सबका भरोसा बनता है।
+
+== outside talk loose
+ask: weather; news; cricket; score; stock market; gold price; gold rate; movie; movies; song; songs; prime minister; president; election; mausam; khabar; gana; मौसम; समाचार; खबर; क्रिकेट; गाना; फिल्म
+en: That I cannot look up: I work on this computer, without the internet. What I do know is your register, the software and donation work. Shall we look at something there?
+hi: यह मैं नहीं देख सकता: मैं इसी कंप्यूटर पर, बिना इंटरनेट काम करता हूँ। मुझे आपका रजिस्टर, यह सॉफ्टवेयर और दान का काम पता है। वहां कुछ देखें?
+
+== health talk loose
+ask: medicine; doctor; fever; sick; ill; headache; dawa; bimar; bukhar; दवा; बीमार; बुखार
+en: I cannot give medical advice. Please ask a doctor or the nearest health centre. In an emergency call 112, or 108 for an ambulance where it is available.
+hi: मैं इलाज की सलाह नहीं दे सकता। कृपया डॉक्टर या पास के स्वास्थ्य केंद्र से पूछें। आपात स्थिति में 112 पर फोन करें, या एंबुलेंस के लिए 108, जहां उपलब्ध हो।
