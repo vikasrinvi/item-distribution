@@ -221,10 +221,25 @@ ask: backup; backups; data loss; data safe; data safety; बैकअप
 en: A **backup** is a copy of the whole register. Sevarth makes one by itself on every day it is used and keeps it for 30 days. That copy is on the same computer, so also set a second folder on another drive in Settings, and take a copy on a USB drive every week.
 hi: **बैकअप** पूरे रजिस्टर की कॉपी है। जिस दिन सिस्टम चलता है, सेवार्थ अपने आप एक बैकअप बनाता है और 30 दिन रखता है। वह उसी कंप्यूटर पर है, इसलिए सेटिंग्स में दूसरी ड्राइव का फोल्डर भी दें, और हर हफ्ते USB में कॉपी लें।
 
-== import help:data
-ask: import; export; import export; excel import; excel export; इंपोर्ट; एक्सपोर्ट
+== import advice help:data
+ask: import excel sheet; import sheet; import excel; export excel; export report; import data; import; export; import export; excel import; excel export; इंपोर्ट; एक्सपोर्ट
 en: **Import** brings many entries in from Excel: download the empty sheet, fill it in, choose the file, check every row, save. **Export** is on every list and report as Excel or PDF.
 hi: **इंपोर्ट** से एक्सेल की बहुत सी एंट्रियां एक साथ आती हैं: खाली शीट डाउनलोड करें, भरें, फाइल चुनें, हर लाइन जांचें, सेव करें। **एक्सपोर्ट** हर सूची और रिपोर्ट पर एक्सेल या PDF में है।
+
+== reimport help:data
+ask: upload new sheet; upload sheet again; upload new file; import new sheet; import again; import twice; import same sheet; replace data; overwrite data; new sheet replace; sheet dobara; nayi sheet; नई शीट; दोबारा इंपोर्ट
+en: **A new upload adds data. It never replaces or deletes what is already in the register.** It depends on the kind of file:
+en: - **The old workbook with all its tabs** can be imported only once. A second upload is refused, because everything would count twice.
+en: - **Goods received or goods sent** in the empty sheet from Import and export: every new row is added. A row that is already there (same date, item, quantity and place or bill) is left out.
+en: - **Items, places, people**: a name that exists is updated, a new name is added.
+en: Be careful with corrected rows. If you change a quantity in the sheet and upload it again, it counts as a new entry and is added next to the old one. Correct such an entry in Sevarth instead.
+en: You see every row before it is saved, and a backup is made by itself before each import.
+hi: **नया अपलोड डाटा जोड़ता है। रजिस्टर में पहले से मौजूद डाटा को कभी बदलता या मिटाता नहीं।** यह फाइल पर निर्भर है:
+hi: - **सभी टैब वाली पुरानी वर्कबुक** सिर्फ एक बार इंपोर्ट होती है। दूसरी बार अपलोड करने पर सिस्टम मना कर देता है, नहीं तो सब कुछ दो बार गिना जाएगा।
+hi: - **आया या भेजा सामान**, इंपोर्ट और एक्सपोर्ट की खाली शीट में: हर नई लाइन जुड़ती है। जो लाइन पहले से है (वही तारीख, सामान, संख्या और जगह या बिल), वह छोड़ दी जाती है।
+hi: - **सामान, जगह, लोग**: जो नाम पहले से है वह अपडेट होता है, नया नाम जुड़ता है।
+hi: सुधारी गई लाइनों में ध्यान रखें। शीट में संख्या बदलकर फिर अपलोड करेंगे तो वह नई एंट्री मानी जाएगी और पुरानी के साथ जुड़ जाएगी। ऐसी एंट्री सेवार्थ में ही सुधारें।
+hi: सेव होने से पहले हर लाइन दिखती है, और हर इंपोर्ट से पहले अपने आप बैकअप बनता है।
 
 == sheet help:sheet
 ask: excel sheet; old sheet; excel sheet report; sheet report; एक्सेल शीट

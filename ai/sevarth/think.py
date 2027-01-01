@@ -2,7 +2,7 @@
 import re
 from dataclasses import asdict, dataclass, field
 
-from . import check, guide, intent, suggest, talk, topics, when
+from . import check, guide, sheet, intent, suggest, talk, topics, when
 from .names import ALSO, Names
 from .words import canon, fold, tokens
 
@@ -53,7 +53,10 @@ class Mind:
         if state and state["kind"] == "topic" and re.fullmatch(r"\W*(?:yes|yeah|ok|haan|han|ha|ji|sure|more|tell me more|more details?|explain more|go on|and|how|how to use it|how to do it|how do i do it|show me how|aur|aur batao|aur bataiye|kaise|kaise kare|kaise karein|हां|हाँ|जी|और|और बताओ|और बताइए|कैसे|कैसे करें)(?: please)?\W*", fold(question)):
             return Plan(kind="topic", text=question, extra={"topic": state["extra"]["topic"], "more": 1})
         # Looked at first: "any mistakes in the entries?" also has the words of a piece of advice
-        checking = check.wanted(fold(question))
+        low_ = fold(question)
+        # "Where?" after the check means the place in the sheet
+        again = bool(state) and state["kind"] == "check" and len(tokens(question)) < 9 and bool(re.search(sheet.WHERE, low_) or sheet.asked(low_)) and not re.search(r"\b(?:give|donate|upload|replace)\b", low_)
+        checking = again or check.wanted(low_)
         if not checking and (t := topics.both(question)):
             return Plan(kind="topic", text=question, extra={"topic": t[0], "all": t})
         named = lambda: any(isinstance(t, dict) and "names" in t for t in self.names.find(tokens(question)))
@@ -80,6 +83,10 @@ class Mind:
 
         if checking:
             p.kind, p.group, p.order, p.unknown = "check", None, None, []
+            if sheet.asked(low_) or again:
+                p.extra["sheet"] = 1
+            if again and not p.where:
+                p.where = state["where"]
             return p
 
         # ---------- what could be given next ----------

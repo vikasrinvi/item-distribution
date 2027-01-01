@@ -93,6 +93,25 @@ class PythonChatTest extends RegisterTestCase
         $this->assertSame(215.0, array_sum(array_column($t['sent']['rows'], 15)));
     }
 
+    public function test_python_knows_the_rows_of_the_imported_sheet(): void
+    {
+        $b = \App\Models\ImportBatch::create(['type' => 'workbook', 'file_name' => 'old.xls', 'status' => 'confirmed']);
+        $code = $this->item('sari')->code;
+        $row = fn (int $no, string $kind, array $p, string $level = 'ok', bool $use = true) => \App\Models\ImportRow::create(['import_batch_id' => $b->id, 'sheet' => 'plain clothes', 'row_no' => $no, 'kind' => $kind, 'payload' => $p, 'level' => $level, 'include' => $use, 'problem' => $level === 'ok' ? null : json_encode([['Date in the sheet is ":old". Please check.', ['old' => '31-02-2023']]])]);
+        $row(3, 'receipt', ['date' => '2023-04-10', 'lines' => [$code => 100]]);
+        $row(4, 'issue', ['date' => '2023-04-12', 'lines' => [$code => 130], 'destination' => 'Babina'], 'check');
+        $row(21, 'rate', ['code' => $code, 'rate' => 400, 'summary' => ['2023-24' => 150]]);
+
+        $t = (new Dataset($this->manager))->tables();
+        $this->assertSame([['old.xls', 'plain clothes', 4, 'sent', '2023-04-12', 'Sari', 130.0, 'Babina', null, 'check', 1, 'Date in the sheet is "31-02-2023". Please check.']], array_slice($t['sheet_rows']['rows'], 1));
+        $this->assertSame([['Sari', '2023-24', 150.0, 21, 130.0]], $t['sheet_summary']['rows']);
+        $this->assertArrayNotHasKey('sheet_rows', (new Dataset($this->worker))->tables());
+
+        $this->python();
+        $this->actingAs($this->manager);
+        $this->assertStringContainsString('tab "plain clothes", row 4, 12-04-2023, short by 30', $this->ask('where is the issue in the imported sheet')->text);
+    }
+
     public function test_without_python_the_built_in_assistant_answers(): void
     {
         config(['services.ai.python' => '/no/such/python']);

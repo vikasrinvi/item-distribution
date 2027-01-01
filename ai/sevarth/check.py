@@ -2,13 +2,13 @@
 import re
 import statistics as st
 
-NOUN = r"data|entr(?:y|ies)|register|records?|stock|figures?|numbers?|gate pass(?:es)?|bills?|lines?|everything|anything|something|sab|sabhi|saari|hisab|डाटा|डेटा|एंट्र|रजिस्टर|स्टॉक|रिकॉर्ड|आंकड|सब|हिसाब|गेट पास"
+NOUN = r"sheets?\b|excel|workbook|import\w*|\bfile|\btabs?\b|\brows?\b|शीट|एक्सेल|इंपोर्ट|फाइल|data|entr(?:y|ies)|register|records?|stock|figures?|numbers?|gate pass(?:es)?|bills?|lines?|everything|anything|something|sab|sabhi|saari|hisab|डाटा|डेटा|एंट्र|रजिस्टर|स्टॉक|रिकॉर्ड|आंकड|सब|हिसाब|गेट पास"
 WRONG = (r"mis+\s?-?mat?ch\w*|not match\w*|(?:do|does|is|are)(?:n'?t| not)? .*\b(?:match\w*|tally|tallie[sd]|agree)\b|tally|reconcil\w*|discrepanc\w*|inconsisten\w*|duplicat\w*|double entr\w*|errors?|mistakes?|incorrect|wrong|faults?|faulty|problems?|issues?|corrupt\w*|negative|minus stock|below zero"
          r"|galat\w*|galti\w*|gal+tiya\w*|gadba+d\w*|garba+d\w*|gad+bad\w*|milan|mel nahi|match nahi|farak|farq|antar hai|kami\b|dohr\w*|dupli\w*|गलत|गलति|गड़?बड|मिलान|मेल नहीं|मैच|त्रुटि|दोहर|डुप्लिकेट|मिसमैच|ऋणात्मक")
 FINE = r"\b(?:correct|right|accurate|complete|clean|ok|okay|sahi|theek|thik|reliable)\b|सही|ठीक|पूरा"
 LOOK = r"\b(?:check|verify|validate|audit|review|examine|test|cross ?check|janch\w*|jaanch\w*)\b|जांच|जाँच|चेक"
 # Somebody who wants to repair, avoid or understand something is not asking for a check
-OTHER = r"\b(?:how (?:to|do|can|should)|avoid|prevent|reduce|tips?|i (?:have )?(?:made|entered|did|saved)|what (?:to do|should)|fix|kaise|kya kare\w*|theek kar|sudhar\w*|physical|counting|goods arrive|quality of|answer|jawab|printer|computer)\b|कैसे|क्या करें|सुधार|जवाब|ठीक कर|गिनती"
+OTHER = r"\b(?:how (?:to|do|can|should)|avoid|prevent|reduce|tips?|i (?:have )?(?:made|entered|did|saved)|what (?:to do|should)|fix|kaise|kya kare\w*|theek kar|sudhar\w*|physical|counting|goods arrive|quality of|answer|jawab|using|not working|upload|download|printer|computer)\b|कैसे|क्या करें|सुधार|जवाब|ठीक कर|गिनती"
 
 
 def wanted(low: str) -> bool:
@@ -25,7 +25,11 @@ def wanted(low: str) -> bool:
 
 def run(me, p) -> dict:
     """me: the Answer"""
+    from . import sheet
     from .answer import WORD
+    if p.extra.get("sheet") and me.d.has("sheet_rows"):
+        return sheet.run(me, p)
+    found = sheet.places(me.d)
     d, t, day, name = me.d, me.t, me.day, me.name
     f = lambda n: me.f(n, _Count(), False)
     wrong, doubt, rows, ids = [], [], [], []
@@ -64,7 +68,9 @@ def run(me, p) -> dict:
                 low.append((i, since, worst))
         if low:
             wrong.append(t(f"**More given than there was in stock**, for {len(low)} item{'s' * (len(low) != 1)}. Goods received were entered too late, with a wrong date, or not at all:", f"**स्टॉक से ज्यादा दिया गया**, {len(low)} सामान में। आया सामान देर से, गलत तारीख से, या भरा ही नहीं गया:"))
-            wrong += [t(f"- {i}: short by {f(-x)}, first on {day(s)}", f"- {name('item', i)}: {f(-x)} कम पड़ा, पहली बार {day(s)}") for i, s, x in sorted(low, key=lambda r: r[2])[:6]]
+            for i, s, x in sorted(low, key=lambda r: r[2])[:8]:
+                spot = [r for (side, on, item, _), rs in found.items() if side == "sent" and on == s and item == i for r in rs]
+                wrong.append(t(f"- {i}: short by {f(-x)}, first on {day(s)}", f"- {name('item', i)}: {f(-x)} कम पड़ा, पहली बार {day(s)}") + (t(f". In the sheet: {sheet.at(me, spot)}", f"। शीट में: {sheet.at(me, spot)}") if spot else ""))
             for i, s, x in low:
                 r = d.rows("SELECT date, vr, place, item, quantity, id FROM sent WHERE item = ? AND date <= ? ORDER BY date DESC, id DESC LIMIT 1", [i, s])[1]
                 r and row(t("Stock below zero", "स्टॉक शून्य से नीचे"), "sent", (*r[0], t(f"short by {f(-x)}", f"{f(-x)} कम")))
@@ -81,13 +87,28 @@ def run(me, p) -> dict:
             row(t("Gate pass number used twice", "गेट पास नंबर दो बार"), "sent", (r[2], r[3], r[4], r[5], r[6], r[7], t(f"gate pass {r[0]}", f"गेट पास {r[0]}")))
 
     # ---------- what is worth a look ----------
-    # One or two pieces a day for single people look alike without being the same, so only larger quantities count
-    same = d.rows(f"SELECT date, GROUP_CONCAT(vr, ', '), place, item, quantity, MAX(id), COUNT(DISTINCT id) FROM sent{and_} quantity >= 10 GROUP BY date, place, item, quantity, COALESCE(person, '') HAVING COUNT(DISTINCT id) > 1 ORDER BY date DESC", a)[1]
+    # Two gate passes are the same only when every item and quantity is, and the sheet has no two paper gate passes for them.
+    # One or two pieces for single people look alike without being the same.
+    entry, head = {}, {}
+    for id_, on, vr, place, who, i, q in d.rows(f"SELECT id, date, vr, place, COALESCE(person, ''), item, quantity FROM sent{w} ORDER BY id", a)[1]:
+        entry.setdefault(id_, []).append((i, q))
+        head.setdefault(id_, (on, place, who, vr))
+    twins = {}
+    for id_, xs in entry.items():
+        on, place, who, _ = head[id_]
+        if sum(q for _, q in xs) >= 10:
+            twins.setdefault((on, place, who, tuple(sorted(xs))), []).append(id_)
+    paper = {tuple(r) for r in d.rows("SELECT date, item, quantity FROM sheet_rows WHERE gate_pass IS NOT NULL")[1]} if d.has("sheet_rows") else set()
+    same = sorted(((k, v) for k, v in twins.items() if len(v) > 1 and not all((k[0], i, q) in paper for i, q in k[3])), key=lambda x: x[0][0], reverse=True)
     if same:
-        doubt.append(t(f"**Perhaps entered twice**: {len(same)} time{'s' * (len(same) != 1)} the same item, place, date and quantity is on more than one gate pass. The newest:", f"**शायद दो बार भरा गया**: {len(same)} बार वही सामान, जगह, तारीख और संख्या एक से ज्यादा गेट पास पर है। सबसे नए:"))
-        doubt += [f"- {day(r[0])}, {name('place', r[2])}: {name('item', r[3])} {f(r[4])}, " + t(f"{r[6]} times ({r[1]})", f"{r[6]} बार ({r[1]})") for r in same[:4]]
-        for r in same:
-            row(t("Perhaps entered twice", "शायद दो बार भरा"), "sent", (*r[:6], t(f"{r[6]} times", f"{r[6]} बार")))
+        doubt.append(t(f"**Perhaps entered twice**: {len(same)} time{'s' * (len(same) != 1)} there are gate passes with the same date, place, items and quantities. They can also be two real deliveries. The newest:", f"**शायद दो बार भरा गया**: {len(same)} बार एक जैसे गेट पास हैं: वही तारीख, जगह, सामान और संख्या। ये दो असली डिलीवरी भी हो सकती हैं। सबसे नए:"))
+        for n, ((on, place, who, xs), idx) in enumerate(same):
+            vrs = ", ".join(str(head[x][3]) for x in idx)
+            if n < 4:
+                spot = found.get(("sent", on, *xs[0]))
+                doubt.append(f"- {day(on)}, {name('place', place)}: " + ", ".join(f"{name('item', i)} {f(q)}" for i, q in xs[:5]) + t(f", {len(idx)} times ({vrs})", f", {len(idx)} बार ({vrs})") + (t(f". In the sheet: {sheet.at(me, spot)}", f"। शीट में: {sheet.at(me, spot)}") if spot else ""))
+            for i, q in xs:
+                row(t("Perhaps entered twice", "शायद दो बार भरा"), "sent", (on, vrs, place, i, q, idx[-1], t(f"{len(idx)} times", f"{len(idx)} बार")))
     odd = unusual(d, w, a)
     if odd:
         doubt.append(t(f"**Unusually large quantity**: {len(odd)} line{'s' * (len(odd) != 1)}, for example {name('item', odd[0][1][0])} {f(odd[0][1][1])} on {day(odd[0][1][2])} (usual: {f(odd[0][2])}).", f"**संख्या आम से बहुत ज्यादा**: {len(odd)} लाइनें, जैसे {name('item', odd[0][1][0])} {f(odd[0][1][1])}, {day(odd[0][1][2])} (आम तौर पर {f(odd[0][2])})।"))
@@ -122,6 +143,8 @@ def run(me, p) -> dict:
     if whole and items and good:
         lines.append(t(f"What fits: for {good} of {len(items)} items, received minus given is exactly the stock.", f"जो सही है: {len(items)} में से {good} सामान में आया घटा दिया, ठीक स्टॉक के बराबर है।"))
     lines.append(t("I can only compare the entries with each other. Whether they match the goods in the store, only a stock count can show.", "मैं सिर्फ एंट्रियों को आपस में मिला सकता हूँ। वे स्टोर के असली सामान से मिलती हैं या नहीं, यह सिर्फ स्टॉक की गिनती से पता चलेगा।"))
+    if me.d.has("sheet_rows"):
+        lines.append(t("You can ask next: \"where is the issue in the imported sheet\"", "आगे पूछ सकते हैं: \"इंपोर्ट की गई शीट में गड़बड़ी कहां है\""))
     if p.where or p.times:
         lines.append(me.head(p) + ".")
     if rows:

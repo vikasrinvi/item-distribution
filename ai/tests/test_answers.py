@@ -110,9 +110,10 @@ class Questions(unittest.TestCase):
         self.assertIn("Sari: short by 5, first on 01-01-2022", text)
 
         def twice(t):
-            r = list(next(r for r in t["sent"]["rows"] if r[at("quantity")] >= 10))
-            r[at("id")], r[at("vr")] = 99999, "BL-TWICE"
-            t["sent"]["rows"].append(r)
+            first = next(r for r in t["sent"]["rows"] if r[at("quantity")] >= 10)[at("id")]
+            for r in [list(r) for r in t["sent"]["rows"] if r[at("id")] == first]:
+                r[at("id")], r[at("vr")] = 99999, "BL-TWICE"
+                t["sent"]["rows"].append(r)
         text, got = ask(q, twice)
         self.assertEqual(1, got["Gate pass number used twice"])
         self.assertIn("BL-TWICE", text)
@@ -121,6 +122,19 @@ class Questions(unittest.TestCase):
             r = next(r for r in t["stock"]["rows"] if r[0] == "Sari")
             r[t["stock"]["columns"].index("in_stock")] += 7
         self.assertIn("Received minus given is not the stock", ask(q, less)[0])
+
+    def test_the_place_in_the_sheet(self):
+        p, a = self.ask("where is the issue in the sheet that was imported")
+        for s in ('**Sari**: tab "clothes", row 4, 12-04-2023, short by 30. The next 200 came on 20-04-2023 (row 5).', "2023-24 SUMMARY 400, tabs 190", 'tab "blankets", row 12: Date is missing.', 'Rows not taken over**: tab "blankets", row 13', '(1): two rows', 'tab "clothes", rows 6, 7, 25-04-2023: Sari 20'):
+            self.assertIn(s, a["text"])
+        self.assertNotIn("**Coat** (row 27)", a["text"], "SUMMARY agrees there")
+        # "where?" after the check, and only for what was asked
+        p, _ = self.ask("any mismatch in coat")
+        p, a = self.ask("where", p.state())
+        self.assertEqual({"item": ["Coat"]}, p.where)
+        self.assertNotIn("short by", a["text"])
+        _, a = self.ask("if i upload a new sheet will it replace the data")
+        self.assertIn("never replaces", a["text"])
 
     def test_where_to_give_next(self):
         _, a = self.ask("where can the donation be done in the coming month")

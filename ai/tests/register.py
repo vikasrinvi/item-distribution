@@ -54,6 +54,18 @@ def tables() -> dict:
         "forecast": t("month expected low high figure error", [["2027-02", 1000, 500, 1500, "value", .3]]),
         "findings": t("kind text more", []),
         "names": t("kind name hindi active", names),
+        # the file most entries came from: the tab "clothes" with one row that gives out too much, one row twice, one unclear date
+        "sheet_rows": t("file tab row_no side date item quantity place gate_pass level used note", [
+            ["old.xls", "clothes", 3, "received", "2023-04-10", "Sari", 100, None, None, "ok", 1, ""],
+            ["old.xls", "clothes", 4, "sent", "2023-04-12", "Sari", 130, "Babina", None, "ok", 1, ""],
+            ["old.xls", "clothes", 5, "received", "2023-04-20", "Sari", 200, None, None, "ok", 1, ""],
+            ["old.xls", "clothes", 6, "sent", "2023-04-25", "Sari", 20, "Babina", None, "ok", 1, ""],
+            ["old.xls", "clothes", 7, "sent", "2023-04-25", "Sari", 20, "Babina", None, "ok", 1, ""],
+            ["old.xls", "blankets", 8, "sent", "2023-04-26", "Sari", 10, "Babina", 51, "ok", 1, ""],
+            ["old.xls", "blankets", 9, "sent", "2023-04-26", "Sari", 10, "Babina", 52, "ok", 1, ""],
+            ["old.xls", "blankets", 12, "sent", "2023-05-01", "Coat", 5, "Babina", None, "check", 1, "Date is missing."],
+            ["old.xls", "blankets", 13, "sent", "2023-05-01", "Coat", 5, "Babina", None, "check", 0, "A repeat."]]),
+        "sheet_summary": t("item fy quantity row_no tabs", [["Sari", "2023-24", 400, 21, 190], ["Coat", "2023-24", 5, 27, 5]]),
         "guide": t("key title steps notes url find", [[k, a, "One\nTwo", "", None, f"{k} {a} {b}"] for k, a, b in (("login", "Sign in, language and password", "password pin login change पासवर्ड"), ("fix", "I made a mistake. What now?", "wrong entry correct cancel delete गलत"), ("sent", "Enter goods sent", "new entry gate pass print vr number"), ("lists", "Items, places and other lists", "add new item सामान"))]),
         "info": t("key value", [["organisation", "Test Trust"], ["values", "1"], ["stock", "1"], ["reports", "1"], ["own", ""]]),
     }

@@ -86,6 +86,10 @@ def find(question: str, named=lambda: False, names=()):
     have = [w if w in names else _mend(w) for w in tokens(question) if w]
     if not have or len(have) > 24:
         return None
+    # A new file on top of the data that is there, in whatever words
+    if (re.search(r"upload|import|\b(?:sheets?|file|excel|workbook)\b|अपलोड|इंपोर्ट|शीट|फाइल|एक्सेल", low) and re.search(r"replac|overwrit|overrid|\bagain\b|\btwice\b|second time|old data|existing|already|dobara|dubara|purana|purane|badal|mit ja|hat ja|jud|\badd(?:ed)? or\b|update .*data|data .*update|दोबारा|दुबारा|पुरान|बदल|मिट|हट|जुड़?", low)
+            or re.search(r"(?:upload|import|अपलोड|इंपोर्ट)\w* .*(?:\bnew\b|another|\bnay[aie]\b|नई|नया)", low) and not re.search(r"how (?:to|do)|kaise|कैसे", low)) and not re.search(r"mis+\s?-?mat?ch|why|better", low):
+        return "reimport"
     # Sevarth held against the Excel sheet, in whatever words
     if re.search(r"\b(?:excel|exel|exce+l|spread ?sheet|old (?:sheet|register)|paper register)\b|एक्सेल", low) and re.search(r"\bwhy\b|better|\bthan\b|\bvs\b|differen|instead|cannot|can ?not|can'?t|\bleave\b|\bstop\b|easier|special|wrong with|compare|advantage|benefit|replace|switch|\bover\b|kyon|kyun|kyu\b|behtar|acch?a|achha|f[ae]r[kq]\b|antar|chh?od|क्यों|बेहतर|अच्छा|फर्क|अंतर|छोड़?|फायदा", low) and not re.search(r"import|export|download|upload|paste|\bopen\b|error|how (?:to|do)\b", low):
         return "benefit"

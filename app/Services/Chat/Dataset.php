@@ -78,6 +78,9 @@ class Dataset
         }
         $this->analysis();
         $this->names($items);
+        if ($u->allows('reports.view') && $u->allows('stock.view')) {
+            $this->sheets($items);
+        }
         $this->guide();
         $this->add('info', ['key', 'value'], [['organisation', Setting::get('organisation_en')], ['values', $values ? '1' : ''], ['stock', $u->allows('stock.view') ? '1' : ''], ['reports', $u->allows('reports.view') ? '1' : ''], ['own', $u->allows('issues.view') || $u->allows('reports.view') ? '' : '1']]);
 
@@ -104,6 +107,46 @@ class Dataset
         $m = now()->startOfMonth();
         $this->add('forecast', ['month', 'expected', 'low', 'high', 'figure', 'error'], array_map(fn ($n, $i) => [$m->copy()->addMonths($i + 1)->format('Y-m'), round($n['n']), round($n['low']), round($n['high']), $a->money ? 'value' : 'quantity', round($f['error'], 3)], $f['next'] ?? [], array_keys($f['next'] ?? [])));
         $this->add('findings', ['kind', 'text', 'more'], array_map(fn ($x) => [$x[0], $x[1], $x[2] ?? ''], $a->all()['findings']));
+    }
+
+    /**
+     * The rows of the imported Excel files with their tab and row number, so that a problem can be shown in the sheet itself;
+     * and the quantities of the tab SUMMARY next to the sum of the other tabs.
+     */
+    private function sheets($items): void
+    {
+        $codes = $items->whereNotNull('code')->keyBy('code');
+        $rows = $sum = $tabs = [];
+        foreach (DB::table('import_rows as r')->join('import_batches as b', 'b.id', '=', 'r.import_batch_id')->where('b.status', 'confirmed')->whereIn('r.kind', ['receipt', 'issue', 'rate'])
+            ->orderBy('r.id')->get(['r.*', 'b.file_name', 'b.type']) as $r) {
+            $p = json_decode($r->payload, true) ?: [];
+            if ($r->kind === 'rate') {
+                if ($i = $codes[$p['code'] ?? ''] ?? null) {
+                    foreach ($p['summary'] ?? [] as $fy => $q) {
+                        $sum[] = [$i->name_en, $fy, (float) $q, $r->row_no];
+                    }
+                }
+                continue;
+            }
+            $used = $r->include && $r->level !== 'error';
+            $note = implode(' ', array_map(fn ($x) => __($x[0], $x[1] ?? []), json_decode((string) $r->problem, true) ?: []));
+            $lines = isset($p['lines']) ? array_map(null, array_map(fn ($c) => $codes[$c] ?? null, array_keys($p['lines'])), array_values($p['lines'])) : [[$items[$p['item_id'] ?? 0] ?? null, $p['quantity'] ?? null]];
+            foreach ($lines as [$i, $q]) {
+                if ($i) {
+                    $rows[] = [$r->file_name, $r->sheet, $r->row_no, $r->kind === 'issue' ? 'sent' : 'received', $p['date'] ?? null, $i->name_en, (float) $q, $p['destination'] ?? null, $p['gate_pass'] ?? null, $r->level, $used ? 1 : 0, $note];
+                    if ($used && $r->type === 'workbook' && $r->kind === 'issue' && ! empty($p['date'])) {
+                        $fy = FinancialYear::nameFor($p['date']);
+                        $tabs[$i->name_en][$fy] = ($tabs[$i->name_en][$fy] ?? 0) + $q;
+                    }
+                }
+            }
+        }
+        if ($rows) {
+            $this->add('sheet_rows', ['file', 'tab', 'row_no', 'side', 'date', 'item', 'quantity', 'place', 'gate_pass', 'level', 'used', 'note'], $rows);
+        }
+        if ($sum) {
+            $this->add('sheet_summary', ['item', 'fy', 'quantity', 'row_no', 'tabs'], array_map(fn ($s) => [...$s, round($tabs[$s[0]][$s[1]] ?? 0, 2)], $sum));
+        }
     }
 
     private function names($items): void
