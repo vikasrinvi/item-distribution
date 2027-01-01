@@ -27,7 +27,7 @@ def unsure(p) -> bool:
     """Is this a question for the language model?"""
     if p.kind == "topic" and p.extra["topic"] in ("outside", "chat"):
         return True
-    if p.kind in ("talk", "topic", "suggest", "hello", "thanks", "bot", "guide", "write", "entry"):
+    if p.kind in ("talk", "topic", "suggest", "check", "hello", "thanks", "bot", "guide", "write", "entry"):
         return False
     return p.kind == "unknown" or p.sure < .55 or any(len(w) > 2 for w in p.unknown)
 

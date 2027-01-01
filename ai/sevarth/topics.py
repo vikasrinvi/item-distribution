@@ -9,14 +9,14 @@ from .words import PHRASES, alike, canon, fold, tokens
 
 FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "topics.txt")
 # What makes a sentence ask for an explanation
-FRAME = (r"(?:is|are) about\b|reliable|kaun (?:hai|hote|hota)|लिखा|what can\b|what(?: is|'?s| are| does| do)\b|whats\b|meaning|\bmeans?\b|explain|describe|overview|introduc|tell (?:me |us )?(?:more |something )?about|\babout\b|information|how (?:does|do|is|are) .*(?:work|used|made|calculated)|purpose|\buse of\b|how .*\b(?:works?|help|helps|handled|managed|kept)\b|when (?:do|should) (?:i|we) use|is there|\bantar\b|\bfark\b|istemal|अंतर|फर्क|इस्तेमाल|why (?:do|should|is|are|use|we)|difference|important|help me (?:with|understand)|understand|teach|\bknow about"
+FRAME = (r"what makes|better|\bvs\b|behtar|बेहतर|compared|instead|advantage|(?:is|are) about\b|reliable|kaun (?:hai|hote|hota)|लिखा|what can\b|what(?: is|'?s| are| does| do)\b|whats\b|meaning|\bmeans?\b|explain|describe|overview|introduc|tell (?:me |us )?(?:more |something )?about|\babout\b|information|how (?:does|do|is|are) .*(?:work|used|made|calculated)|purpose|\buse of\b|how .*\b(?:works?|help|helps|handled|managed|kept)\b|when (?:do|should) (?:i|we) use|is there|\bantar\b|\bfark\b|istemal|अंतर|फर्क|इस्तेमाल|why (?:do|should|is|are|use|we)|difference|important|help me (?:with|understand)|understand|teach|\bknow about"
          r"|kya (?:hai|hota|hoti|hote|h\b|kaam|karta|dikhata)|ke ba+re|samjha|matlab|kaise kaam|kis ?liye|kyon|kyun|jankari|jaankari"
          r"|क्या (?:है|हैं|होता|होती|होते|काम|करता|दिखाता)|के बारे|समझा|मतलब|कैसे काम|किस लिए|किसलिए|क्यों|जानकारी|परिचय")
 ADVICE = r"important|precaution|taiyari|prepare|bacha(?:y|n|e\b)|तैयारी|बचाए|बचाने|what to do|kya kar(?:e|en|ein|na|u|un)?\b|क्या कर|how (?:to|can|do|should|much)|\btips?\b|advice|advise|best way|guideline|ideas?\b|suggest|checklist|steps|plan|help me|what should|should (?:i|we)|kaise|sala+h|sujhav|upay|tarika|कैसे|सलाह|सुझाव|तरीका|उपाय|योजना"
 # Words of the frame and words that name nothing; they may be left over
 SMALL = set(fold("""what whats is are was does do did the a an of in on for to and or me us we i you your our my it this that here there please pls can could would should will be tell more something about explain describe overview introduction introduce information meaning
 mean means how work works working used use uses made purpose why difference understand teach know give show module feature section part page option menu concept basic basics briefly detail details short simple words tips tip advice advise best way ways guideline guidelines idea ideas
-suggest some good checklist steps plan help with from so if on meant reliable लिखा hote kaun old handled helps इस्तेमाल istemal कब kab mera mere meri मेरा box things giving needed happens happen uske uska na ho aap tum ap don t which calculated calculate important importance sunao suna banaye banaen बनाएं बनाये सुनाओ when at by as need needs keep properly safely correctly better any all ok hi hello
+suggest some good checklist steps plan help with from so if on makes make than over meant reliable लिखा hote kaun old handled helps इस्तेमाल istemal कब kab mera mere meri मेरा box things giving needed happens happen uske uska na ho aap tum ap don t which calculated calculate important importance sunao suna banaye banaen बनाएं बनाये सुनाओ when at by as need needs keep properly safely correctly better any all ok hi hello
 kya hai hain hota hoti hote h kaam karta karti karte dikhata ke ki ka ko se mein me main ba re bare baare batao bataiye bata samjhao samjhaiye samjha matlab kaise kis liye kisliye kyon kyun jankari jaankari do dijiye dein mujhe hame hamen yeh ye yah aur par karna kare karen karein kiya jata jati chahiye hum tarika tarike salah sujhav
 क्या है हैं होता होती होते काम करता करती करते दिखाता के की का को से में मे बारे बताओ बताइए बताएं समझाओ समझाइए समझाएं मतलब कैसे किस लिए किसलिए क्यों जानकारी दो दीजिए दें मुझे हमें यह ये और पर करना करे करें किया जाता जाती चाहिए हम तरीका तरीके सलाह सुझाव परिचय कुछ लिए""").split())
 # These say that a figure or an entry is asked for, not an explanation
@@ -67,12 +67,28 @@ def both(question: str) -> list:
     return list(dict.fromkeys(got)) if 2 <= len(got) <= 3 and all(got) and len(set(got)) > 1 else []
 
 
-def find(question: str, named=lambda: False):
+@lru_cache(1)
+def _words() -> set:
+    return {w for t in load().values() for a in t["ask"] for w in a if len(w) > 3}
+
+
+def _mend(w: str) -> str:
+    """A word nobody knows is taken for the word of a topic that it nearly is: "seet" for "sheet"."""
+    if len(w) < 4 or w in SMALL or w in _words() or (w,) in PHRASES or not w.isascii() or w.isdigit():
+        return w
+    near_ = max((x for x in _words() if x[0] == w[0] and abs(len(x) - len(w)) < 3), key=lambda x: alike(w, x), default=None)
+    return near_ if near_ and alike(w, near_) >= 85 else w
+
+
+def find(question: str, named=lambda: False, names=()):
     """The topic a question wants explained, or None. Every word of a topic's name must be there, and nothing else of weight."""
     low = " " + fold(question) + " "
-    have = [w for w in tokens(question) if w]
+    have = [w if w in names else _mend(w) for w in tokens(question) if w]
     if not have or len(have) > 24:
         return None
+    # Sevarth held against the Excel sheet, in whatever words
+    if re.search(r"\b(?:excel|exel|exce+l|spread ?sheet|old (?:sheet|register)|paper register)\b|एक्सेल", low) and re.search(r"\bwhy\b|better|\bthan\b|\bvs\b|differen|instead|cannot|can ?not|can'?t|\bleave\b|\bstop\b|easier|special|wrong with|compare|advantage|benefit|replace|switch|\bover\b|kyon|kyun|kyu\b|behtar|acch?a|achha|f[ae]r[kq]\b|antar|chh?od|क्यों|बेहतर|अच्छा|फर्क|अंतर|छोड़?|फायदा", low) and not re.search(r"import|export|download|upload|paste|\bopen\b|error|how (?:to|do)\b", low):
+        return "benefit"
     frame, advice = bool(re.search(FRAME, low)), bool(re.search(ADVICE, low))
     bare = len(have) <= 4
     best, top = None, (0, 0)
@@ -185,7 +201,7 @@ def closest(question: str, least: float = .22):
         return None
     i = int(s.argmax())
     # Letters alone are not enough ("rice" is in "price"): one whole word has to be the same
-    have = {w.rstrip("s") for w in tokens(question) if len(w) > 3 and w not in SMALL}
+    have = {w.rstrip("s") for w in tokens(question) if len(w) > 3 and w not in SMALL and w != "data"}
     names = {w.rstrip("s") for a in load()[keys[i]]["ask"] for w in a}
     return keys[i] if s[i] >= least and have & names else None
 

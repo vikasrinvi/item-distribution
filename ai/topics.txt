@@ -23,21 +23,25 @@ hi: - **विभाग और भूमिकाएं**: हर व्यक�
 next: give me a summary of this year | इस साल का सारांश दो
 
 == benefit help:start
-ask: benefit; benefits; advantage; advantages; why sevarth; why software; why system; better excel; instead excel; fayda; fayde; फायदा; फायदे; लाभ
-en: What Sevarth does better than a sheet:
+ask: benefit; benefits; sevarth special; makes you special; special; advantage; advantages; why sevarth; why software; why system; better; better excel; better excel sheet; better sheet; better register; better paper; instead excel; excel vs; vs excel; excel se behtar; excel se accha; excel se achha; behtar; why not excel; एक्सेल से बेहतर; एक्सेल से अच्छा; बेहतर; fayda; fayde; फायदा; फायदे; लाभ
+en: What Sevarth does better than an Excel sheet:
 en: - The stock is always right, because it is made from the entries. Nobody adds up by hand.
-en: - Nobody can send more than there is in stock.
+en: - A new entry cannot send more than there is in stock.
 en: - You see who entered or changed what, and when.
 en: - Each department is separate, so nobody changes the goods of others.
 en: - Every line has its own VR number, so any entry is found in seconds.
 en: - Reports of any year are ready at once, also in the form of the old sheet.
+en: - You can simply ask me: "how many saris went to Babina last year", "what runs out soon", "is there any mismatch in the data". A sheet does not answer.
+en: Excel is still good for free calculations. Every report can be saved as Excel for that.
 hi: एक्सेल शीट से सेवार्थ में क्या बेहतर है:
 hi: - स्टॉक हमेशा सही रहता है, क्योंकि वह एंट्रियों से बनता है। हाथ से जोड़ना नहीं पड़ता।
-hi: - स्टॉक से ज्यादा कोई नहीं भेज सकता।
+hi: - नई एंट्री में स्टॉक से ज्यादा नहीं भेज सकते।
 hi: - किसने क्या भरा या बदला, और कब, यह दिखता है।
 hi: - हर विभाग अलग है, इसलिए कोई दूसरे का सामान नहीं बदलता।
 hi: - हर लाइन का अपना VR नंबर है, इसलिए कोई भी एंट्री तुरंत मिल जाती है।
 hi: - किसी भी साल की रिपोर्ट तुरंत तैयार है, पुरानी शीट के रूप में भी।
+hi: - आप मुझसे सीधे पूछ सकते हैं: "पिछले साल बबीना को कितनी साड़ी दी", "क्या जल्दी खत्म होगा", "क्या डाटा में कोई गड़बड़ी है"। शीट जवाब नहीं देती।
+hi: अपने हिसाब-किताब के लिए एक्सेल अब भी अच्छा है। हर रिपोर्ट एक्सेल में सेव होती है।
 
 == donation live:sent help:sent
 ask: donation; donations; donation process; distribution process; process; distribution; goods sent; free distribution; daan; dan; vitran; दान; वितरण; भेजा सामान
@@ -304,7 +308,7 @@ hi: अगर सामान स्टॉक में रखे बिना �
 next: where can we donate next month | अगले महीने कहां दान कर सकते हैं
 
 == choose advice
-ask: twice; taking twice; same person twice; double; duplicate; do baar; दो बार; distribution fair; fair distribution; decide people; decide who; which people need; choose whom; choose who; choose place; choose places; choose beneficiaries; select beneficiaries; beneficiary; beneficiaries; needy; needy people; whom to help; who needs; fair; fairly; fairness; equal distribution; jaruratmand; zaruratmand; kise chune; लाभार्थी; जरूरतमंद; बुजुर्ग; बुजुर्गों; old people; elderly; किसे चुनें; निष्पक्ष
+ask: twice; taking twice; same person twice; do baar; दो बार; distribution fair; fair distribution; decide people; decide who; which people need; choose whom; choose who; choose place; choose places; choose beneficiaries; select beneficiaries; beneficiary; beneficiaries; needy; needy people; whom to help; who needs; fair; fairly; fairness; equal distribution; jaruratmand; zaruratmand; kise chune; लाभार्थी; जरूरतमंद; बुजुर्ग; बुजुर्गों; old people; elderly; किसे चुनें; निष्पक्ष
 en: To choose fairly who gets goods:
 en: - Ask people who know the village: teacher, ASHA worker, panchayat. Ask more than one.
 en: - Put first: old people living alone, widows, people with disabilities, families with small children, people without regular work.

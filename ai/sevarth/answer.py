@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from . import suggest, talk, topics, when
+from . import check, suggest, talk, topics, when
 from .names import Names
 from .words import fold, tokens
 
@@ -973,26 +973,13 @@ class Answer:
         len(rows) > 1 and self.table(self.head(p), [(WORD[other][self.hi], "text"), (label, "qty")], [(self.name(other, x), n) for x, n in rows])
         return self.say(*lines)
 
+    def do_check(self, p):
+        return check.run(self, p)
+
     def do_unusual(self, p):
         """Lines far above what is usual for the same item, by the median, which a few big ones cannot move."""
-        import statistics as st
         w, a = self.where(p)
-        rows = self.d.rows(f"SELECT item, quantity, date, vr, place, id FROM sent{w}", a)[1]
-        by = {}
-        for r in rows:
-            by.setdefault(r[0], []).append(r)
-        odd = []
-        for i, rs in by.items():
-            if len(rs) < 12:
-                continue
-            q = [r[1] for r in rs]
-            m = st.median(q)
-            mad = st.median(abs(x - m) for x in q) or max(1, m * .25)
-            for r in rs:
-                z = .6745 * (r[1] - m) / mad
-                if z > 8 and r[1] >= 5 * max(1, m):
-                    odd.append((r[1] / max(1, m), r, m))
-        odd.sort(key=lambda o: o[1][2], reverse=True)
+        odd = check.unusual(self.d, w, a)
         self.out["value"] = len(odd)
         no = self.d.rows("SELECT SUM(person IS NULL), SUM(value IS NULL), SUM(place = 'Not recorded'), COUNT(*) FROM sent")[1][0]
         lines = [self.t(f"**{len(odd)} lines** are far above what is usual for the item. They need not be wrong, but are worth a look.", f"**{len(odd)} लाइनें** उस सामान की आम संख्या से बहुत ज्यादा हैं। जरूरी नहीं कि गलत हों, पर देख लें।") if odd else self.t("No quantity stands out.", "कोई संख्या असामान्य नहीं है।")]

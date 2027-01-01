@@ -2,8 +2,8 @@
 import re
 from dataclasses import asdict, dataclass, field
 
-from . import guide, intent, suggest, talk, topics, when
-from .names import Names
+from . import check, guide, intent, suggest, talk, topics, when
+from .names import ALSO, Names
 from .words import canon, fold, tokens
 
 GROUPS = {"place", "item", "category", "department", "supplier", "person", "vehicle", "driver", "user", "district", "month", "year", "day", "quarter", "week"}
@@ -43,6 +43,7 @@ class Mind:
     def __init__(self, data):
         self.data = data
         self.names = Names(data)
+        self.words = set(self.names.all) | {w for a in ALSO for w in a.split()}      # never taken for a typing mistake
         self.intent = intent.Classifier()
 
     def read(self, question: str, state: dict = None) -> Plan:
@@ -51,10 +52,12 @@ class Mind:
         # "Tell me more" and "yes" go on with the topic just explained: how it is done, step by step
         if state and state["kind"] == "topic" and re.fullmatch(r"\W*(?:yes|yeah|ok|haan|han|ha|ji|sure|more|tell me more|more details?|explain more|go on|and|how|how to use it|how to do it|how do i do it|show me how|aur|aur batao|aur bataiye|kaise|kaise kare|kaise karein|हां|हाँ|जी|और|और बताओ|और बताइए|कैसे|कैसे करें)(?: please)?\W*", fold(question)):
             return Plan(kind="topic", text=question, extra={"topic": state["extra"]["topic"], "more": 1})
-        if (t := topics.both(question)):
+        # Looked at first: "any mistakes in the entries?" also has the words of a piece of advice
+        checking = check.wanted(fold(question))
+        if not checking and (t := topics.both(question)):
             return Plan(kind="topic", text=question, extra={"topic": t[0], "all": t})
         named = lambda: any(isinstance(t, dict) and "names" in t for t in self.names.find(tokens(question)))
-        if (t := topics.find(question, named)):
+        if not checking and (t := topics.find(question, named, self.words)):
             return Plan(kind="topic", text=question, extra={"topic": t})
         raw = tokens(question)
         toks, times = when.find(raw, self.data.today)
@@ -74,6 +77,10 @@ class Mind:
         has = lambda *w: any(f" {a} " in s for a in w)
         nums = [int(float(t)) for t in x if re.fullmatch(r"\d+(?:\.\d+)?", t)]
         low = " " + fold(question) + " "
+
+        if checking:
+            p.kind, p.group, p.order, p.unknown = "check", None, None, []
+            return p
 
         # ---------- what could be given next ----------
         future = any(t["from"] and t["from"] > self.data.today for t in times)
@@ -200,6 +207,9 @@ class Mind:
         if unknown and not p.where and not times and not moved and kind in ("total", "list", "rank", "trend", "count", "entries") and not has("entries", "stock", "gate passes"):
             kind = "unknown"        # nothing but the words nobody knows would say what is meant
         if kind == "total" and p.said == ["side"] and len([u for u in unknown if len(u) > 2]) > 0 and not has("how many", "all", "value", "now"):
+            kind = "unknown"
+        # Two words of weight unknown and no name or date known: a guess would answer something else
+        if kind in ("change", "why", "compare", "share", "average", "rank", "total", "list") and not p.where and not times and len([u for u in unknown if len(u) > 3]) > 1:
             kind = "unknown"
         if kind == "count" and p.group not in GROUPS - TIME:
             kind = "total"

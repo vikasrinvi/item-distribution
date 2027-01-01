@@ -60,6 +60,7 @@ Never open this port to the internet. PHP 8.1 and Laravel 10 no longer get secur
   - It explains every part of Sevarth ("What is a VR number?", "Tell me about reports") with the present figures, and gives practical advice on donation work: storing, camps, choosing people, quality, winter, records. "Tell me more" shows the steps.
   - All these texts are in `ai/topics.txt`, in English and Hindi. To teach it something new, copy a block there, change it and save. Nothing else is needed.
   - It answers greetings, small talk, today's date and small sums. Really free talk needs the language model below; such answers are marked as not from the register.
+  - "Is there any mismatch in the data?" checks the register (`ai/sevarth/check.py`): days on which more was given than was in stock, received minus given against the stock, entries that look entered twice, gate pass numbers used twice, dates in the future, unusually large quantities and what is not filled in. Also for one item, place or year.
   - Every figure is counted, none is guessed. If it did not understand a word, the answer says so.
   - Optional: a free language model on the same computer (Ollama, about 8 GB of memory). It is asked only when a question is in unusual words. It writes a query, never a figure; the query can only read. Without a graphics card this can take a minute or more. `ai-setup.bat` offers to load it.
   - Without Python a simpler built-in assistant answers.

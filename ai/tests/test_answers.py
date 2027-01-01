@@ -88,6 +88,40 @@ class Questions(unittest.TestCase):
         _, a = self.ask("notebok sent to lalitpr")
         self.assertIn('"lalitpr" as Lalitpur', a["text"])
 
+    def test_mismatches_are_found(self):
+        def ask(q, change=None):
+            t = json.loads(json.dumps(T))
+            # a clean register: everything that came in was there first
+            c = t["moves"]["columns"]
+            t["moves"]["rows"] = [["2021-04-01", i, 10 ** 7] for i in {r[c.index("item")] for r in t["moves"]["rows"]}]
+            change and change(t)
+            d = Data(t, TODAY)
+            m = Mind(d)
+            a = Answer(d, m).run(m.read(q))
+            return a["text"], {k: n for k, n in a["value"]}
+        at = T["sent"]["columns"].index
+        q = "is there any mismatch in the data"
+        text, got = ask(q)
+        self.assertNotIn("Yes, there are mismatches", text)
+        self.assertNotIn("Stock below zero", got)
+
+        text, got = ask(q, lambda t: t["moves"]["rows"].append(["2022-01-01", "Sari", -10 ** 7 - 5]))
+        self.assertIn("Yes, there are mismatches", text)
+        self.assertIn("Sari: short by 5, first on 01-01-2022", text)
+
+        def twice(t):
+            r = list(next(r for r in t["sent"]["rows"] if r[at("quantity")] >= 10))
+            r[at("id")], r[at("vr")] = 99999, "BL-TWICE"
+            t["sent"]["rows"].append(r)
+        text, got = ask(q, twice)
+        self.assertEqual(1, got["Gate pass number used twice"])
+        self.assertIn("BL-TWICE", text)
+
+        def less(t):
+            r = next(r for r in t["stock"]["rows"] if r[0] == "Sari")
+            r[t["stock"]["columns"].index("in_stock")] += 7
+        self.assertIn("Received minus given is not the stock", ask(q, less)[0])
+
     def test_where_to_give_next(self):
         _, a = self.ask("where can the donation be done in the coming month")
         self.assertIn("February 2027", a["text"])
