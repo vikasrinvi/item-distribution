@@ -88,6 +88,26 @@ class Questions(unittest.TestCase):
         _, a = self.ask("notebok sent to lalitpr")
         self.assertIn('"lalitpr" as Lalitpur', a["text"])
 
+    def test_where_to_give_next(self):
+        _, a = self.ask("where can the donation be done in the coming month")
+        self.assertIn("February 2027", a["text"])
+        got = {r[0]: r[1] for r in a["value"]}
+        cols = T["sent"]["columns"]
+        rows = [dict(zip(cols, r)) for r in T["sent"]["rows"] if r[cols.index("month")].endswith("-02")]
+        for place, usual in got.items():
+            mine = [r for r in rows if r["place"] == place]
+            self.assertEqual(round(sum(r["quantity"] for r in mine) / len({r["fy"] for r in mine})), usual, place)
+        self.assertNotIn("Not recorded", got)
+        self.assertIn("March 2027", self.ask("where should we give saris in march")[1]["text"])
+
+    def test_talk(self):
+        for q, a in (("what is 25*480", "12,000"), ("15% of 2000", "300"), ("what is today's date", "Friday, 1 January 2027"), ("i want to die", "14416"), ("2024-25", None), ("12/5", "2.4"), ("10 / 0", None), ("2025-26 - 2024-25", None)):
+            p, got = self.ask(q)
+            if a:
+                self.assertIn(a, got["text"], q)
+            else:
+                self.assertNotEqual("talk", p.kind, q)
+
     def test_without_rights_there_is_no_answer(self):
         few = {k: v for k, v in T.items() if k not in ("stock", "moves", "prices", "outlook", "forecast", "findings")}
         few["info"] = {"columns": ["key", "value"], "rows": [["values", ""], ["reports", ""], ["own", "1"]]}
@@ -155,6 +175,11 @@ class Program(unittest.TestCase):
         seen.clear()
         self.run_it("how many saris were given", model=m)
         self.assertEqual([], seen)
+
+    def test_the_model_talks_about_the_world_outside(self):
+        m, _ = self.model(['{"sql": "", "reply": "Paris."}'])
+        _, end = self.run_it("what is the capital of France", model=m)
+        self.assertEqual(("Paris.", True, "model"), (end["answer"]["text"], end["answer"]["general"], end["answer"]["by"]))
 
     def test_a_model_that_is_gone_does_not_stop_the_answer(self):
         _, end = self.run_it("how many saris have a zigzag pattern", model={"mode": "local", "url": "http://127.0.0.1:9", "name": "x"})

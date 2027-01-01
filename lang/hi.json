@@ -1044,5 +1044,6 @@
  "For questions in unusual words it can ask a language model as well. That is optional.": "अलग तरह के शब्दों वाले सवालों में यह भाषा मॉडल से भी पूछ सकता है। यह जरूरी नहीं है।",
  "Worked out from the entries of the register.": "रजिस्टर की एंट्रियों से निकाला गया।",
  "The assistant can only read, never change anything.": "सहायक सिर्फ पढ़ सकता है, कुछ बदल नहीं सकता।",
- "Set up the Python assistant": "पायथन सहायक लगाएं"
+ "Set up the Python assistant": "पायथन सहायक लगाएं",
+ "A general answer of the AI model, not from the register. It can be wrong.": "यह AI मॉडल का आम जवाब है, रजिस्टर से नहीं। यह गलत हो सकता है।"
 }

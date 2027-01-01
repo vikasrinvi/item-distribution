@@ -17,6 +17,7 @@ WEEK = "week weeks hafta hafte हफ्ते हफ्ता सप्ता�
 DAY = "day days din dino दिन दिनों".split()
 LAST = "last previous past pichla pichle pichli pichhle pichhla gat पिछला पिछले पिछली गत prior".split()
 THIS = "this current is iss chalu इस चालू वर्तमान".split()
+NEXT = "next coming upcoming following agla agle agli aanewale aanewala aanewali aagami अगला अगले अगली आगामी".split()
 BEFORE = "before until till upto up tak तक".split()
 AFTER = "since after onwards baad बाद".split()
 NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "do": 2, "teen": 3, "char": 4, "paanch": 5, "panch": 5, "che": 6, "chhah": 6, "das": 10, "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "छह": 6, "छः": 6, "दस": 10}
@@ -145,6 +146,9 @@ def find(toks: list, today: str):
         if t in ("today", "aaj", "आज"):
             put(span(now, now, "day"), 1)
             continue
+        if t in ("tomorrow",):
+            put(span(now + timedelta(1), now + timedelta(1), "day"), 1)
+            continue
         if t in ("yesterday", "kal", "कल"):
             put(span(now - timedelta(1), now - timedelta(1), "day"), 1)
             continue
@@ -195,6 +199,39 @@ def find(toks: list, today: str):
                 a = back(date(now.year, (now.month - 1) // 3 * 3 + 1, 1), 3 * is_last)
                 b = back(a, -3) - timedelta(1)
                 put(span(a, b), k - i + 1)
+                continue
+        # next month, coming 3 months, agle saal, aane wale mahine
+        two = t in ("aane", "ane", "आने") and tok(i + 1) in ("wale", "wala", "wali", "vale", "वाले", "वाला", "वाली")
+        if t in NEXT or two:
+            k = i + 1 + two
+            n = int(tok(k)) if re.fullmatch(r"\d{1,2}", tok(k)) else 3 if tok(k) in ("few", "kuch", "kuchh", "कुछ") else NUM.get(tok(k))
+            if n:
+                k += 1
+            unit = tok(k)
+            if unit in ("financial", "वित्तीय") and tok(k + 1) in YEAR:
+                k, unit = k + 1, tok(k + 1)
+            if not n and unit in ("months", "महीनों", "mahino", "mahinon"):
+                n = 3
+            p = None
+            if unit in YEAR:
+                p = fy(fy_of(now) + 1) if (n or 1) == 1 else span(date(fy_of(now) + 1, 4, 1), date(fy_of(now) + 1 + n, 3, 31))
+            elif unit in MONTH:
+                a = back(now, -1)
+                p = month(a.year, a.month) if (n or 1) == 1 else span(a, back(a, -n) - timedelta(1))
+            elif unit in WEEK:
+                a = now + timedelta(7 - now.weekday())
+                p = span(a, a + timedelta(7 * (n or 1) - 1))
+            elif unit in DAY:
+                p = span(now + timedelta(1), now + timedelta(n or 1), "day" if (n or 1) == 1 else "span")
+            elif unit in ("quarter", "timahi", "तिमाही"):
+                a = back(date(now.year, (now.month - 1) // 3 * 3 + 1, 1), -3)
+                p = span(a, back(a, -3) - timedelta(1))
+            elif unit in MONTHS and not n:
+                m = MONTHS[unit]
+                y = year_at(k + 1)
+                p = month(now.year + (m <= now.month), m) if not y else None
+            if p:
+                put(p, k - i + 1)
                 continue
         # q1 to q4 of the financial year
         if (q := re.fullmatch(r"q([1-4])", t)):

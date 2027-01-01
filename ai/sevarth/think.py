@@ -2,7 +2,7 @@
 import re
 from dataclasses import asdict, dataclass, field
 
-from . import guide, intent, when
+from . import guide, intent, suggest, talk, when
 from .names import Names
 from .words import canon, fold, tokens
 
@@ -46,6 +46,8 @@ class Mind:
         self.intent = intent.Classifier()
 
     def read(self, question: str, state: dict = None) -> Plan:
+        if (t := talk.find(question, self.data.today)):
+            return Plan(kind="hello", text=question) if t[0] == "hello" else Plan(kind="talk", text=question, extra={"say": t[0], "more": t[1]})
         raw = tokens(question)
         toks, times = when.find(raw, self.data.today)
         toks = self.names.find(toks)
@@ -64,6 +66,14 @@ class Mind:
         has = lambda *w: any(f" {a} " in s for a in w)
         nums = [int(float(t)) for t in x if re.fullmatch(r"\d+(?:\.\d+)?", t)]
         low = " " + fold(question) + " "
+
+        # ---------- what could be given next ----------
+        future = any(t["from"] and t["from"] > self.data.today for t in times)
+        if suggest.wanted(low, future):
+            p.kind = "suggest"
+            p.group = "item" if "place" in p.where or not re.search(suggest.PLACE, low) and re.search(suggest.ASK, low) else "place"
+            p.unknown = []
+            return p
 
         # ---------- an order to change something ----------
         if re.match(r"\s*(?:please |pls |kindly |can you |could you )?(?:change|update|set|correct|modify|add|remove|cancel|delete|erase|enter|create|make an? (?:new )?(?:entry|item|gate pass))\b(?!s? (?:in|of|from|between|over|since)\b)", low) or re.search(r"\b(?:badal do|badal de|hata do|hata de|mita do|delete kar|cancel kar|jod do|add kar)\b|बदल दो|हटा दो|मिटा दो|जोड़? दो", low):
@@ -165,6 +175,9 @@ class Mind:
             order = None
         if p.kind == "compare" or len(times) > 1:
             unknown[:] = [u for u in unknown if u not in ("jyada", "zyada", "jada", "jyda", "adhik", "kam", "ज्यादा", "अधिक", "कम", "more", "less", "fewer")]
+        if future and len(times) == 1 and not has("how to"):
+            p.kind = "outlook"      # nothing is entered for the future yet, so it can only be an estimate
+            return p
         kind = p.kind if p.kind in ("compare", "rank") else "price" if p.kind == "price" else self._cue(s, has, p, moved, nums, low)
         if kind is None:
             # Only a question without a clear sign needs the classifier, so the others are answered at once.

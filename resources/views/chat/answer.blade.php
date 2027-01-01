@@ -12,5 +12,5 @@
 @foreach($s['table']['notes'] as $n)<p class="hint">{{ $n }}</p>@endforeach</details>@endif
 @if($s['links'])<p class="go">@foreach($s['links'] as [$l, $u])<a href="{{ $u }}">{{ $l }}</a>@endforeach</p>@endif
 @endforeach
-<p class="from">{{ ($d['by'] ?? '') === 'model' ? __('Written by AI from the register. Check important figures.') : (($d['by'] ?? '') === 'python' ? __('Worked out from the entries of the register.') : __('Built-in assistant')) }}</p>
+@if(($d['by'] ?? '') !== 'talk')<p class="from">{{ ($d['by'] ?? '') === 'general' ? __('A general answer of the AI model, not from the register. It can be wrong.') : ( ($d['by'] ?? '') === 'model' ? __('Written by AI from the register. Check important figures.') : (($d['by'] ?? '') === 'python' ? __('Worked out from the entries of the register.') : __('Built-in assistant'))) }}</p>@endif
 </div></article>

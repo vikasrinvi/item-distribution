@@ -64,7 +64,11 @@ class PythonChatTest extends RegisterTestCase
         $m = $this->ask('last 2 entries');
         $this->assertCount(2, $m->data['sources'][0]['table']['rows']);
         $this->get($m->data['sources'][0]['table']['rows'][0]['url'])->assertOk()->assertSee('Lalitpur');
-        $this->assertStringContainsString('did not understand', $this->ask('what is the capital of France?')->text);
+        $this->assertStringContainsString('no answer to this', $this->ask('what is the capital of France?')->text);
+        $m = $this->ask('how are you?');
+        $this->assertSame('talk', $m->data['by']);
+        $this->get('/assistant/'.$m->chat_id)->assertOk()->assertDontSee('Worked out from the entries');
+        $this->assertStringContainsString('Suggestions for', $this->ask('where the donation can be done in coming month')->text);
         $this->assertStringContainsString('only read', $this->ask('delete the last entry')->text);
     }
 

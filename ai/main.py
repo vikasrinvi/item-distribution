@@ -25,7 +25,7 @@ def step(name: str):
 
 def unsure(p) -> bool:
     """Is this a question for the language model?"""
-    if p.kind in ("hello", "thanks", "bot", "guide", "write", "entry"):
+    if p.kind in ("talk", "suggest", "hello", "thanks", "bot", "guide", "write", "entry"):
         return False
     return p.kind == "unknown" or p.sure < .55 or any(len(w) > 2 for w in p.unknown)
 
@@ -42,7 +42,7 @@ def answer(ask: dict) -> dict:
     plan = mind.read(q, ask.get("state"))
     lang = ask.get("lang") or "en"
     step("count")
-    out = Answer(data, mind, lang).run(plan)
+    out = Answer(data, mind, lang, bool(ask.get("model"))).run(plan)
     out["by"] = "python"
     if ask.get("model") and unsure(plan):
         from sevarth import model
@@ -55,7 +55,7 @@ def answer(ask: dict) -> dict:
         except Exception as e:
             out["model_error"] = f"{type(e).__name__}: {e}"[:300]
     # What the next short question ("and last year?") goes on from
-    if out["kind"] not in ("unknown", "guide", "hello", "thanks", "bot", "write"):
+    if out["kind"] not in ("talk", "suggest", "unknown", "guide", "hello", "thanks", "bot", "write"):
         out["state"] = plan.state()
     elif ask.get("state") and out["kind"] != "unknown":
         out["state"] = ask["state"]

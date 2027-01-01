@@ -90,11 +90,13 @@ class Assistant
             Model::forget();
         }
         $model = ($a['by'] ?? '') === 'model';
+        // General talk: no entry was looked up, so nothing is said about figures
+        $talk = ! empty($a['general']) || in_array($a['kind'] ?? '', ['talk', 'hello', 'thanks', 'bot'], true);
 
         return ['text' => $a['text'], 'data' => array_filter([
-            'by' => $model ? 'model' : 'python', 'model' => $model ? $this->model->name : null, 'state' => $a['state'] ?? null, 'sql' => $a['sql'] ?? null,
+            'by' => $model ? ($talk ? 'general' : 'model') : ($talk ? 'talk' : 'python'), 'model' => $model ? $this->model->name : null, 'state' => $a['state'] ?? null, 'sql' => $a['sql'] ?? null,
             'note' => empty($a['model_error']) ? null : __('The AI model did not answer, so the built-in assistant did.'),
-            'odd' => $model ? self::unproven($a['text'], $a['proof'] ?? [$question]) : [],
+            'odd' => $model && ! $talk ? self::unproven($a['text'], $a['proof'] ?? [$question]) : [],
         ]) + ['sources' => $this->shown($a, ! $model)]];
     }
 

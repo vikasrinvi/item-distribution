@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from . import when
+from . import suggest, talk, when
 from .names import Names
 from .words import fold, tokens
 
@@ -30,9 +30,9 @@ def num(n) -> str:
 
 
 class Answer:
-    def __init__(self, data, mind, lang="en"):
+    def __init__(self, data, mind, lang="en", model=False):
         self.d, self.mind, self.hi = data, mind, lang == "hi"
-        self.lang = lang
+        self.lang, self.model = lang, model
         self.info = dict(data.rows("SELECT key, value FROM info")[1])
         self.show = mind.names.show
         self.out = {}
@@ -204,7 +204,7 @@ class Answer:
             w, a = self.where(p)
             un = self.d.list(f"SELECT DISTINCT item FROM sent{w}{' AND' if w else ' WHERE'} value IS NULL", a)
             un and more.append(self.t("No price is set for some dates of: ", "इनकी कुछ तारीखों की कीमत नहीं है: ") + ", ".join(self.name("item", i) for i in un[:6]) + self.t(". They are missing in the value.", "। वे मूल्य में शामिल नहीं हैं।"))
-        if self.info.get("own") and p.kind not in ("guide", "hello", "bot", "thanks", "stock", "price", "unknown", "write"):
+        if self.info.get("own") and p.kind not in ("guide", "hello", "bot", "thanks", "stock", "price", "unknown", "write", "talk"):
             more.append(self.t("This counts only your own entries.", "इसमें सिर्फ आपकी अपनी एंट्रियां गिनी गई हैं।"))
         if p.unknown and p.kind not in ("unknown", "guide", "hello", "bot", "thanks", "write", "entry"):
             # First, because it says what the answer below is not about
@@ -895,6 +895,8 @@ class Answer:
             say = lambda n: (self.t("Rs. ", "रु. ") if cash else "") + money(n)
             lines.append(self.t("Expected to be given: ", "दिए जाने का अनुमान: ") + ", ".join(f"{self.name('month', m)} {say(e)}" for m, e, *_ in fc[:3]) + ".")
             lines.append(self.t(f"These are estimates from earlier years. In tests they were off by {100 * fc[0][5]:.0f}% on average.", f"ये पिछले सालों से लगाए अनुमान हैं। जांच में औसतन {100 * fc[0][5]:.0f}% का अंतर रहा।"))
+            if p.times:     # "next month?": the estimate for the months is what was asked
+                lines = lines[-2:] + lines[:-2]
         elif rows:
             lines.append(self.t("The need is estimated from the last two years.", "जरूरत का अनुमान पिछले दो साल से लगाया गया है।"))
         self.link("dashboard")
@@ -1049,6 +1051,12 @@ class Answer:
             out.append(self.t(f"Compare {items[0]} and {items[1]}", f"{i} और {self.name('item', items[1])} की तुलना करो"))
         return out + [self.t("Which goods will run out soon?", "कौन सा सामान जल्दी खत्म होगा?")] if self.info.get("reports") else out
 
+    def do_suggest(self, p):
+        return suggest.run(self, p)
+
+    def do_talk(self, p):
+        return self.say(talk.reply(p.extra["say"], p.extra["more"], self.lang, num))
+
     def do_hello(self, p):
         return self.say(self.t("Hello! Ask me about the register, in English or Hindi. For example:", "नमस्ते! रजिस्टर के बारे में हिंदी या अंग्रेज़ी में पूछें। जैसे:"), *["- " + e for e in self.examples()])
 
@@ -1061,7 +1069,7 @@ class Answer:
     def do_unknown(self, p):
         self.out["kind"], self.out["none"] = "unknown", True
         near = [n for w in p.unknown if len(w) > 3 for n in self.mind.names.near(w, 2)][:4]
-        return self.say(self.t("I did not understand this question. I can answer what is in the register.", "मैं यह सवाल नहीं समझा। जो रजिस्टर में है, उसका जवाब दे सकता हूँ।"), self.t("Did you mean: ", "क्या आपका मतलब था: ") + ", ".join(near) + "?" if near else "", self.t("For example:", "जैसे:"), *["- " + e for e in self.examples()])
+        return self.say(self.t("I have no answer to this. I know what is in the register: donations, stock, places, people and prices.", "इसका जवाब मेरे पास नहीं है। मैं रजिस्टर की बातें जानता हूँ: दान, स्टॉक, जगहें, लोग और कीमत।"), "" if self.model else self.t("For general talk and questions about the world outside, the admin can switch on the AI model in Settings.", "आम बातचीत और बाहर की दुनिया के सवालों के लिए एडमिन सेटिंग्स में AI मॉडल चालू कर सकता है।"), self.t("Did you mean: ", "क्या आपका मतलब था: ") + ", ".join(near) + "?" if near else "", self.t("For example:", "जैसे:"), *["- " + e for e in self.examples()])
 
 
 def when_groups():
