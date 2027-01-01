@@ -41,11 +41,11 @@ def name(n: int) -> str:
 class Months:
     """Quantity of each item in each month, and what the months before say about a month to come."""
 
-    def __init__(self, d, today: str, w: str = "", a: list = ()):
+    def __init__(self, d, today: str, w: str = "", a: list = (), key: str = "item", col: str = "SUM(quantity)"):
         self.now = no(today)
         self.by, self.first = {}, {}
-        for i, m, q in d.rows(f"SELECT item, month, SUM(quantity) FROM sent{w} GROUP BY item, month", a)[1]:
-            self.by.setdefault(i, {})[no(m)] = q
+        for i, m, q in d.rows(f"SELECT {key}, month, {col} FROM sent{w} GROUP BY 1, 2", a)[1]:
+            self.by.setdefault(i, {})[no(m)] = q or 0
         self.start = min((min(v) for v in self.by.values()), default=self.now)
         for i, v in self.by.items():
             self.first[i] = min(v)
@@ -95,137 +95,89 @@ def nice(x: float) -> int:
     return x if x < 20 else int(-(-x // 5) * 5) if x < 200 else int(-(-x // 10) * 10) if x < 1000 else int(-(-x // 50) * 50) if x < 10000 else int(-(-x // 500) * 500)
 
 
-def window(times: list, today: str):
-    """The months asked for, as numbers; and whether that was "this year", which means the 12 months from now."""
-    now = no(today)
-    for t in times:
-        if t["to"] and t["to"] >= today and t["from"] and (t["from"] > today or t["size"] not in ("year", "month")):
-            a = max(now, no(t["from"]))
-            return list(range(a, min(no(t["to"]), a + 11) + 1)), False
-    for t in times:
-        if t["size"] == "month" and t["from"]:
-            m = no(t["from"])
-            while m < now:
-                m += 12
-            return [m], False
-    return list(range(now, now + 12)), any(t["size"] == "year" for t in times)
-
-
-def run(me, p) -> dict:
-    from .answer import WORD
-    d, t = me.d, me.t
-    f = lambda n: me.f(n, _Count(), False)
-    stock = bool(p.extra.get("levels"))
-    if me.info.get("own") or stock and not d.has("stock"):
-        me.out["denied"] = True
-        return me.say(t("You do not have the right to see the whole stock. Please ask your manager.", "आपको पूरा स्टॉक देखने का अधिकार नहीं है। कृपया अपने मैनेजर से पूछें।"))
-    w, a = me.where(type(p)(**{**p.state(), "side": "sent", "times": [], "extra": {}}), [])
-    if stock and "place" in p.where:       # the store is one, whoever gets the goods
-        w, a = "", []
-    h = Months(d, d.today, w, a)
-    months, year = window(p.times, d.today)
-    have = {r[0]: (r[1], r[2]) for r in d.rows("SELECT item, in_stock, price FROM stock WHERE active = 1")[1]} if d.has("stock") else {}
-    asked = set(h.by) if w else None
-    items = [i for i in ([*have] if stock else list(dict.fromkeys([*have, *h.by]))) if (asked is None or i in asked)]
-    rest = [i for i in items if not h.alive(i)]
-    items = [i for i in items if h.alive(i)]
+def show(a, stock: bool) -> dict:
+    """a: ahead.Ahead. Month by month: with stock how much to keep, without how much will be given."""
+    me, t, h, f, items, months = a.me, a.t, a.h, a.f, a.kept if stock else a.items, a.months
+    if stock and "place" in a.p.where:
+        h = a.all
     if not items:
-        old = []
-        for i in rest:
-            v = h.by.get(i, {})
-            if v:
-                top_ = max(v, key=v.get)
-                old.append(t(f"- {i}: last given in {me.name('month', name(max(v)))}; the biggest month was {me.name('month', name(top_))} with {f(v[top_])}", f"- {me.name('item', i)}: आखिरी बार {me.name('month', name(max(v)))} में दिया; सबसे बड़ा महीना {me.name('month', name(top_))}, {f(v[top_])}"))
-        return me.say(t("Nothing of this was given in the last two years, so I cannot estimate it honestly.", "पिछले दो साल में इसमें से कुछ नहीं दिया गया, इसलिए सही अनुमान नहीं लगा सकता।"), *old, t("If such a donation is planned again, take the biggest month as a guide.", "अगर ऐसा दान फिर से करना है, तो सबसे बड़े महीने को आधार मानें।") if old else "")
-    given = {i: h.by.get(i, {}).get(h.now, 0) for i in items}       # already out of the store in the running month
-    left = lambda i, m, x: max(0, x - given[i]) if m == h.now else x
-    low = {(i, m): nice(left(i, m, h.least(i, m, h.now))) for i in items for m in months}
-    top = {(i, m): max(low[i, m], nice(left(i, m, h.most(i, m, h.now)))) for i in items for m in months}
-    exp = {(i, m): nice(left(i, m, h.usual(i, m, h.now))) for i in items for m in months}
-    say = lambda m: me.name("month", name(m))
-    span = say(months[0]) + (f" – {say(months[-1])}" if len(months) > 1 else "")
-    lines, cash = [], bool(me.info.get("values"))
-    worth = lambda x, m: sum(x[i, m] * (have.get(i, (0, 0))[1] or 0) for i in items)
-    rs = lambda n: t("Rs. ", "रु. ") + f(round(n, -3))
+        return a.nothing()
+    low = {(i, m): nice(a.safe(i, m, h)) for i in items for m in months}
+    top = {(i, m): max(low[i, m], nice(a.safe(i, m, h) + a.usual(i, m + 1, h))) for i in items for m in months}
+    exp = {(i, m): nice(a.usual(i, m, h)) for i in items for m in months}
+    say, span = a.month, a.label()
+    worth = lambda x, m: sum(a.worth(i, x[i, m]) for i in items)
+    lines = []
 
     if len(items) == 1:
         i = items[0]
+        total = sum(exp[i, m] for m in months)
         if stock:
-            lines.append(t(f"**{i}: least and most to keep in stock**, {span}:", f"**{me.name('item', i)}: स्टॉक में कम से कम और ज्यादा से ज्यादा**, {span}:"))
-            lines += [f"- {say(m)}: " + t(f"least **{f(low[i, m])}**, most **{f(top[i, m])}**", f"कम से कम **{f(low[i, m])}**, ज्यादा से ज्यादा **{f(top[i, m])}**") for m in months if top[i, m]]
+            lines.append(t(f"**{i}: how many to keep in stock**, {span}:", f"**{me.name('item', i)}: स्टॉक में कितने रखें**, {span}:"))
+            lines += [f"- {say(m)}: " + (t(f"at least **{f(low[i, m])}**, at most **{f(top[i, m])}**", f"कम से कम **{f(low[i, m])}**, ज्यादा से ज्यादा **{f(top[i, m])}**") if top[i, m] > low[i, m] else t(f"about **{f(low[i, m])}**", f"करीब **{f(low[i, m])}**")) for m in months if top[i, m]]
             none = [m for m in months if not top[i, m]]
             none and lines.append(t("No stock needed: ", "स्टॉक की जरूरत नहीं: ") + ", ".join(say(m) for m in none) + ".")
         else:
-            lines.append(t(f"**{i}: about {f(sum(exp[i, m] for m in months))} expected**, {span}:", f"**{me.name('item', i)}: करीब {f(sum(exp[i, m] for m in months))} का अनुमान**, {span}:"))
-            lines += [f"- {say(m)}: " + t(f"about **{f(exp[i, m])}**", f"करीब **{f(exp[i, m])}**") + (t(f", up to {f(low[i, m])}", f", ज्यादा से ज्यादा {f(low[i, m])}") if low[i, m] > exp[i, m] else "") for m in months if low[i, m]]
-            none = [m for m in months if not low[i, m]]
-            none and lines.append(t("Nothing expected: ", "कुछ अनुमान नहीं: ") + ", ".join(say(m) for m in none) + ".")
+            lines.append(t(f"**{i}: about {f(nice(total))} will probably be needed**, {span}:", f"**{me.name('item', i)}: शायद करीब {f(nice(total))} चाहिए**, {span}:"))
+            if len(months) > 1:
+                lines += [f"- {say(m)}: " + (t(f"about **{f(exp[i, m])}**", f"करीब **{f(exp[i, m])}**") if exp[i, m] else t("usually none", "आम तौर पर कुछ नहीं")) + (t(f", up to {f(low[i, m])} if many ask", f", ज्यादा मांग हो तो {f(low[i, m])} तक") if low[i, m] > exp[i, m] else "") for m in months if low[i, m]]
+                none = [m for m in months if not low[i, m]]
+                none and lines.append(t("Probably nothing in: ", "शायद कुछ नहीं: ") + ", ".join(say(m) for m in none) + ".")
+            elif low[i, months[0]] > total:
+                lines.append(t(f"Up to {f(low[i, months[0]])} if many ask.", f"ज्यादा मांग हो तो {f(low[i, months[0]])} तक।"))
+            if i in a.have:
+                lines.append(t(f"{f(a.have[i]) if a.have[i] else 'None'} in stock now.", f"अभी स्टॉक में {f(a.have[i])} हैं।"))
         if stock:
-            own = d.one("SELECT minimum FROM stock WHERE item = ?", [i])
-            lines.append(t(f"The minimum entered for this item in Master data is {f(own)}.", f"मास्टर डेटा में इस सामान का न्यूनतम {f(own)} लिखा है।") if own else t("No minimum is entered for this item yet. You can enter one in Master data, then the stock turns red below it.", "इस सामान का न्यूनतम अभी नहीं लिखा है। मास्टर डेटा में लिख सकते हैं, फिर स्टॉक उससे कम होने पर लाल दिखेगा।"))
+            own = a.d.one("SELECT minimum FROM stock WHERE item = ?", [i])
+            lines.append(t(f"The minimum entered for this item in Master data is {f(own)}.", f"मास्टर डेटा में इस सामान का न्यूनतम {f(own)} लिखा है।") if own else t("You can enter a minimum for this item in Master data. Then the stock turns red when it is below.", "मास्टर डेटा में इस सामान का न्यूनतम लिख सकते हैं। फिर स्टॉक उससे कम होने पर लाल दिखेगा।"))
         last = [h.by.get(i, {}).get(m - 12, 0) if m - 12 < h.now else None for m in months]
-        me.table((i if not me.hi else me.name("item", i)) + ", " + span, [(WORD["month"][me.hi], "text"), (t("Expected", "अनुमान"), "qty")] + ([(t("Least in stock", "कम से कम स्टॉक"), "qty"), (t("Most in stock", "ज्यादा से ज्यादा स्टॉक"), "qty")] if stock else [(t("Up to", "ज्यादा से ज्यादा"), "qty")]) + [(t("Given a year before", "एक साल पहले दिया"), "qty")],
+        me.table((i if not me.hi else me.name("item", i)) + ", " + span, [(a.WORD["month"][me.hi], "text"), (t("Usually needed", "आम तौर पर चाहिए"), "qty")] + ([(t("Keep at least", "कम से कम रखें"), "qty"), (t("Keep at most", "ज्यादा से ज्यादा रखें"), "qty")] if stock else [(t("If many ask", "ज्यादा मांग हो तो"), "qty")]) + [(t("Given a year before", "एक साल पहले दिया"), "qty")],
                  [(say(m), exp[i, m], low[i, m], *([top[i, m]] if stock else []), last[k]) for k, m in enumerate(months)])
         me.out["value"] = [[name(m), *([low[i, m], top[i, m]] if stock else [exp[i, m]])] for m in months]
-        if len(months) > 1:
-            me.out["chart"] = {"kind": "column", "title": (t("Least and most to keep", "कम से कम और ज्यादा से ज्यादा") if stock else t("Expected", "अनुमान")) + ": " + me.name("item", i), "labels": [say(m) for m in months],
-                               "series": {t("Least", "कम से कम"): [low[i, m] for m in months], t("Most", "ज्यादा से ज्यादा"): [top[i, m] for m in months]} if stock else {t("Expected", "अनुमान"): [exp[i, m] for m in months]}, "money": False, "time": True}
+        me.chart("column", (t("How many to keep", "कितने रखें") if stock else t("Expected", "अनुमान")) + ": " + me.name("item", i), [say(m) for m in months],
+                 {t("At least", "कम से कम"): [low[i, m] for m in months], t("At most", "ज्यादा से ज्यादा"): [top[i, m] for m in months]} if stock else {t("Expected", "अनुमान"): [exp[i, m] for m in months]}, False, True)
+        nm = a.item(i)
+        a.next(t(f"Forecast of {i} for next 6 months", f"अगले 6 महीने का {nm} का अनुमान") if stock else t(f"Minimum and maximum stock of {i} for each month", f"{nm} का हर महीने का न्यूनतम और अधिकतम स्टॉक"), t(f"When will {i} finish?", f"{nm} का स्टॉक कब खत्म होगा?"), t(f"How many {i} should we buy for the next 3 months?", f"अगले 3 महीने के लिए {nm} कितना मंगाना है?"))
     else:
         x1, x2 = (low, top) if stock else (exp, low)
-        lines.append(t(f"**How much to keep in stock, month by month**, {span}, all {len(items)} items together:", f"**हर महीने स्टॉक में कितना रखें**, {span}, सभी {len(items)} सामान मिलाकर:") if stock else t(f"**Expected to be given, month by month**, {span}, all {len(items)} items together:", f"**हर महीने कितना दिया जाएगा, अनुमान**, {span}, सभी {len(items)} सामान मिलाकर:"))
+        who = a.who()
+        lines.append((t("**How much to keep in stock each month**", "**हर महीने स्टॉक में कितना रखें**") if stock else t("**What will probably be given each month**", "**हर महीने शायद कितना दिया जाएगा**")) + (f", {who}" if who else "") + f", {span}:")
         for m in months:
             a1, a2 = sum(x1[i, m] for i in items), sum(x2[i, m] for i in items)
-            if not a2:
+            if not a2 or not stock and not round(a1):
                 lines.append(f"- {say(m)}: " + t("nothing", "कुछ नहीं"))
             elif stock:
-                lines.append(f"- {say(m)}: " + t(f"least **{f(a1)}**, most **{f(a2)}**", f"कम से कम **{f(a1)}**, ज्यादा से ज्यादा **{f(a2)}**") + (f" ({rs(worth(x1, m))} – {rs(worth(x2, m))})" if cash else ""))
+                lines.append(f"- {say(m)}: " + t(f"at least **{f(a1)}**, at most **{f(a2)}** pieces", f"कम से कम **{f(a1)}**, ज्यादा से ज्यादा **{f(a2)}** नग") + (f" ({a.rs(worth(x1, m))} – {a.rs(worth(x2, m))})" if a.cash else ""))
             else:
-                lines.append(f"- {say(m)}: " + t(f"about **{f(a1)}**, up to {f(a2)}", f"करीब **{f(a1)}**, ज्यादा से ज्यादा {f(a2)}") + (f" ({t('about', 'करीब')} {rs(worth(x1, m))})" if cash else ""))
+                lines.append(f"- {say(m)}: " + t(f"about **{f(nice(a1))}** pieces", f"करीब **{f(nice(a1))}** नग") + (f" ({a.rs(worth(x1, m))})" if a.cash else ""))
         big = max(items, key=lambda i: sum(x1[i, m] for m in months))
-        most = sorted(items, key=lambda i: -sum(x1[i, m] for m in months))[:5]
-        if not stock and len(items) > 5:
-            lines.append(t("Needed most: ", "सबसे ज्यादा जरूरत: ") + ", ".join(f"**{me.name('item', i)}** ({f(sum(x1[i, m] for m in months))})" for i in most if any(x1[i, m] for m in months)) + ".")
         all_ = sum(x1.values())
         if all_ and sum(x1[big, m] for m in months) > .4 * all_:
-            lines.append(t(f"{big} alone is {100 * sum(x1[big, m] for m in months) / all_:.0f}% of these pieces, so look at each item for itself in the table below.", f"इन नगों में {100 * sum(x1[big, m] for m in months) / all_:.0f}% अकेले {me.name('item', big)} है, इसलिए नीचे तालिका में हर सामान अलग से देखें।"))
+            lines.append(t(f"Most of these pieces are {big}, so please see each item in the table below.", f"इनमें ज्यादातर {me.name('item', big)} है, इसलिए हर सामान नीचे तालिका में देखें।"))
         else:
-            lines.append(t("Each item for itself is in the table below.", "हर सामान का अलग हिसाब नीचे तालिका में है।"))
-        cell = lambda i, m: "–" if not x2[i, m] else f"{f(x1[i, m])} – {f(x2[i, m])}"
-        me.table((t("Least – most to keep", "कम से कम – ज्यादा से ज्यादा") if stock else t("Expected – at most", "अनुमान – ज्यादा से ज्यादा")) + ", " + span, [(WORD["item"][me.hi], "text")] + ([(t("In stock now", "अभी स्टॉक में"), "qty")] if have else []) + [(say(m) if me.hi else f"{say(m)[:3]} {str(m // 12)[2:]}", "text") for m in months],
-                 [(me.name("item", i), *([have.get(i, (None,))[0]] if have else []), *(cell(i, m) for m in months)) for i in items])
+            lines.append(t("Each item is in the table below.", "हर सामान नीचे तालिका में है।"))
+        cell = lambda i, m: "–" if not x2[i, m] else f(x1[i, m]) if x1[i, m] == x2[i, m] else f"{f(x1[i, m])} – {f(x2[i, m])}"
+        me.table((t("At least – at most to keep", "कम से कम – ज्यादा से ज्यादा") if stock else t("Usually – if many ask", "आम तौर पर – ज्यादा मांग हो तो")) + ", " + span, [(a.WORD["item"][me.hi], "text")] + ([(t("In stock now", "अभी स्टॉक में"), "qty")] if a.have else []) + [(say(m) if me.hi else f"{say(m)[:3]} {str(m // 12)[2:]}", "text") for m in months],
+                 [(me.name("item", i), *([a.have.get(i)] if a.have else []), *(cell(i, m) for m in months)) for i in items])
         me.out["table"]["open"] = True
         me.out["value"] = [[name(m), sum(x1[i, m] for i in items), sum(x2[i, m] for i in items)] for m in months]
-        shown = [[worth(x, m) if cash else sum(x[i, m] for i in items) for m in months] for x in (x1, x2)]        # in rupees no cheap item in great numbers hides the others
-        if len(months) > 1:
-            me.out["chart"] = {"kind": "column", "title": t("All items together", "सभी सामान मिलाकर") + (t(", rupees", ", रुपये") if cash else ""), "labels": [say(m) for m in months], "series": {t("Least", "कम से कम") if stock else t("Expected", "अनुमान"): shown[0], t("Most", "ज्यादा से ज्यादा"): shown[1]}, "money": cash, "time": True}
+        shown = [[worth(x, m) if a.cash else sum(x[i, m] for i in items) for m in months] for x in (x1, x2)]        # in rupees no cheap item in great numbers hides the others
+        me.chart("column", t("All items together", "सभी सामान मिलाकर") + (t(", rupees", ", रुपये") if a.cash else ""), [say(m) for m in months], {t("At least", "कम से कम") if stock else t("Usually", "आम तौर पर"): shown[0], t("At most", "ज्यादा से ज्यादा") if stock else t("If many ask", "ज्यादा मांग हो तो"): shown[1]}, a.cash, True)
+        a.next(t("What should we buy now?", "अभी क्या क्या मंगाना है?"), t("Which items will finish first?", "कौन सा सामान सबसे पहले खत्म होगा?"), t("Budget for the next 6 months", "अगले 6 महीने का बजट"))
 
-    got = {i: h.tried(i) for i in items}
-    bad = [i for i, x in got.items() if x[2] and x[3] < .6 * x[2]]
     if stock and months[0] == h.now:
-        under = [(i, have[i][0], low[i, h.now], top[i, h.now]) for i in items if have[i][0] < low[i, h.now] and i not in bad]
-        over = [(i, have[i][0], max(top[i, m] for m in months)) for i in items if len(months) > 11 and have[i][0] > 1.2 * max(top[i, m] for m in months)]
-        if under:
-            lines.append(t("**Below the least for this month:**", "**इस महीने के लिए कम है:**"))
-            lines += [t(f"- {i}: {f(x)} in stock, least {f(y)}. Get about **{f(nice(z - x))}** to reach the most.", f"- {me.name('item', i)}: स्टॉक में {f(x)}, कम से कम {f(y)} चाहिए। पूरा करने के लिए करीब **{f(nice(z - x))}** मंगाएं।") for i, x, y, z in sorted(under, key=lambda r: r[1] / max(1, r[2]))[:10]]
-        if over:
-            lines.append(t("**More than any month needs, so order none now:** ", "**किसी भी महीने की जरूरत से ज्यादा है, अभी न मंगाएं:** ") + ", ".join(f"{me.name('item', i)} ({f(x)})" for i, x, _ in over) + ".")
-    if year and months[0] == h.now and h.now % 12:
-        lines.append(t("The months of this year that are over need no stock any more, so these are the 12 months from now.", "इस साल के बीते महीनों के लिए अब स्टॉक नहीं चाहिए, इसलिए यह अभी से 12 महीने का हिसाब है।"))
+        under = [(i, a.have[i], low[i, h.now], top[i, h.now]) for i in items if a.have[i] < low[i, h.now] and not a.odd(i)]
+        if under and len(items) == 1:
+            i, x, y, z = under[0]
+            lines.insert(1, t(f"Now only **{f(x)}** are in stock, so get about **{f(nice(z - x))}** now.", f"अभी स्टॉक में सिर्फ **{f(x)}** हैं, इसलिए करीब **{f(nice(z - x))}** अभी मंगाएं।"))
+        elif under:
+            lines.append(t("**Too little in stock now:**", "**अभी स्टॉक में कम है:**"))
+            lines += [t(f"- {i}: {f(x)} there, {f(y)} needed. Get about **{f(nice(z - x))}**.", f"- {me.name('item', i)}: {f(x)} हैं, {f(y)} चाहिए। करीब **{f(nice(z - x))}** मंगाएं।") for i, x, y, z in sorted(under, key=lambda r: r[1] / max(1, r[2]))[:10]]
     if stock:
-        lines.append(t("**Least** = the most that was given in that month in the last 3 years, or half of a stronger month beside it. **Most** = the least plus what is usually given in the month after.", "**कम से कम** = पिछले 3 साल में उस महीने में सबसे ज्यादा जितना दिया गया, या आसपास के बड़े महीने का आधा। **ज्यादा से ज्यादा** = कम से कम, और अगले महीने में आम तौर पर जितना दिया जाता है।"))
-    n, ok, all_, part = (sum(x[k] for x in got.values()) for k in range(4))
-    if n:
-        what = t("this least stock", "इतना कम से कम स्टॉक") if stock else t("the upper figure", "ऊपर वाली संख्या")
-        lines.append(t(f"**How sure is this?** Tested on the last 24 months, {what} would have been enough in {ok} of {n} months, and for {100 * part / all_:.0f}% of the pieces.", f"**यह कितना पक्का है?** पिछले 24 महीनों पर जांचा: {what} {n} में से {ok} महीनों में काफी होता, और {100 * part / all_:.0f}% नग के लिए।"))
-        if bad and len(items) > 1:
-            lines.append(t("Hard to predict, because they are given irregularly: ", "इनका अनुमान मुश्किल है, क्योंकि ये नियमित नहीं दिए जाते: ") + ", ".join(me.name("item", i) for i in bad) + t(". Ask before each big donation.", "। हर बड़े दान से पहले पूछ लें।"))
-    else:
-        lines.append(t("There is too little history to test this.", "इसे जांचने के लिए पुराना हिसाब बहुत कम है।"))
-    if rest and len(items) > 1:
-        lines.append(t("Left out, because nothing was given for two years: ", "छोड़े गए, क्योंकि दो साल से कुछ नहीं दिया: ") + ", ".join(me.name("item", i) for i in rest[:8]) + ".")
-    have and me.link("stock")
+        lines.append(t("At least = the most given in that month in the last 3 years. At most = also enough for the month after.", "कम से कम = पिछले 3 साल में उस महीने में सबसे ज्यादा जितना दिया। ज्यादा से ज्यादा = अगले महीने के लिए भी काफी।"))
+    lines.append(a.trust(items))
+    bad = [i for i in items if a.odd(i)]
+    if bad:
+        lines.append(t("Hard to guess, because they are given irregularly: ", "इनका अंदाजा मुश्किल है, ये नियमित नहीं दिए जाते: ") + ", ".join(me.name("item", i) for i in bad[:8]) + ".")
+    a.have and me.link("stock")
     return me.say(*lines)
-
-
-class _Count:
-    measure, side = "quantity", "sent"

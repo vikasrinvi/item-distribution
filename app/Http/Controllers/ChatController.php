@@ -17,7 +17,7 @@ class ChatController extends Controller
         $mine = Chat::where('user_id', $request->user()->id);
         $open = $chat ? (clone $mine)->with('messages')->findOrFail($chat) : null;
 
-        return view('chat.show', ['chat' => $open, 'chats' => $mine->latest('updated_at')->limit(40)->get(), 'examples' => Rules::examples($request->user()), 'smart' => (new Model)->ready(), 'python' => Python::ready(), 'ask' => $open ? '' : mb_substr((string) $request->input('ask'), 0, 500)]);
+        return view('chat.show', ['chat' => $open, 'chats' => $mine->latest('updated_at')->limit(40)->get(), 'examples' => Rules::examples($request->user(), Python::ready()), 'smart' => (new Model)->ready(), 'python' => Python::ready(), 'ask' => $open ? '' : mb_substr((string) $request->input('ask'), 0, 500)]);
     }
 
     /** Sends lines of JSON: what is being done, then the finished answer. A local model may need a minute, so the reader sees that it works. */

@@ -2,7 +2,7 @@
 import re
 from dataclasses import asdict, dataclass, field
 
-from . import check, guide, plan, sheet, intent, suggest, talk, topics, when
+from . import ahead, check, guide, sheet, intent, suggest, talk, topics, when
 from .names import ALSO, Names
 from .words import canon, fold, tokens
 
@@ -58,15 +58,40 @@ class Mind:
         again = bool(state) and state["kind"] == "check" and len(tokens(question)) < 9 and bool(re.search(sheet.WHERE, low_) or sheet.asked(low_)) and not re.search(r"\b(?:give|donate|upload|replace)\b", low_)
         checking = again or check.wanted(low_)
         # The same for "minimum stock" and "forecast", which are topics too: figures are wanted here
-        planning = not checking and (plan.levels(low_) or plan.wanted(low_, False))
+        raw = tokens(question)
+        toks, times = when.find(raw, self.data.today)
+        toks = self.names.find(toks)
+        named_ = {}
+        for x in toks:
+            if isinstance(x, dict) and "names" in x:
+                named_.setdefault(x["kind"], []).extend(x["names"])
+        now, old = self.data.today, re.search(r"\b(?:last (?:year|month|week|winter|summer|season|quarter|financial|fy|time|few|two|three|\d|diwali|holi|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|did|was|were|pichhl\w*|pichl\w*)\b|पिछल", low_)
+        future = any(t["from"] and t["from"] > now for t in times)
+        # "In november" can be the coming one; a year that is over cannot
+        to_come = future or not old and bool(times) and not any(t["to"] and t["to"] < now and re.search(r"20\d\d|\d\d-\d\d", low_) for t in times) and bool(re.search(ahead.WILL + r"|\btill\b|\bbusiest\b", low_))
+        number = next((int(x.replace(",", "")) for x in toks if isinstance(x, str) and re.fullmatch(r"\d[\d,]*", x) and int(x.replace(",", "")) > 1), None)
+        # "2000 people", "2000 saris" is a number, not a year
+        for k, x in enumerate(toks[:-1]):
+            if isinstance(x, dict) and "time" in x and re.fullmatch(r"20\d\d", x["time"]["label"] or "") and (isinstance(toks[k + 1], dict) and toks[k + 1].get("kind") == "item" or isinstance(toks[k + 1], str) and re.match(ahead.PEOPLE, toks[k + 1])) and re.search(r"\b(?:can|if|enough|suppose|agar|need|for|sak\w*|kafi)\b|सक|अगर|काफी|लिए", low_):
+                number, times, toks = int(x["time"]["label"]), [t for t in times if t is not x["time"]], toks[:k] + [x["time"]["label"]] + toks[k + 1:]
+                break
+        what = None if checking or old and not future and not re.search(r"forecast|estimat|predict|anuman|अनुमान", low_) else ahead.find(low_, to_come, named_, number, now)
+        # "How much will it cost?", "when will they finish?" after an answer about the time to come: the same goods, the same time
+        on = state if state and state["kind"] == "plan" else None
+        if on and not what and not checking and len(raw) < 9:
+            what = ahead.find(low_, True, {**on["where"], **named_}, number, now) if re.search(r"\b(?:it|them|they|this|that|these|those|cost|budget|buy|order|finish|enough|kharch\w*|paisa|khatam|mangana|kafi|isk[aie]|usk[aie]|ye|yah|inka)\b|खर्च|खत्म|मंगा|काफी|इस", low_) and not old else None
+        # "And for next 6 months?" asks the same again
+        if on and what in (None, "overview", "expect") and future and not named_ and len(raw) < 8 and (FOLLOW.search(question) or not re.search(r"\b(?:will|what|how|forecast)\b", low_)):
+            what, low_ = on["extra"].get("ask", "overview"), low_
+            again_ = dict(on["where"])
+        else:
+            again_ = None
+        planning = bool(what)
         if not checking and not planning and (t := topics.both(question)):
             return Plan(kind="topic", text=question, extra={"topic": t[0], "all": t})
         named = lambda: any(isinstance(t, dict) and "names" in t for t in self.names.find(tokens(question)))
         if not checking and not planning and (t := topics.find(question, named, self.words)):
             return Plan(kind="topic", text=question, extra={"topic": t})
-        raw = tokens(question)
-        toks, times = when.find(raw, self.data.today)
-        toks = self.names.find(toks)
         words, unknown, full = canon(toks)
         p = Plan(times=times, unknown=unknown, text=question)
         nums = []
@@ -91,12 +116,17 @@ class Mind:
                 p.where = state["where"]
             return p
 
-        # ---------- month by month: what will be needed, how much to keep ----------
-        future = any(t["from"] and t["from"] > self.data.today for t in times)
-        ahead = future or any(t["size"] == "month" or t["to"] and t["to"] > self.data.today for t in times) and not re.search(r"\b(?:last|did|was|were|pichhl\w*|pichl\w*)\b|पिछल", low)
-        if planning or plan.levels(low_, "item" in p.where) or plan.wanted(low_, ahead):
+        # ---------- the time to come: enough, finished, to buy, cost, each month ... ----------
+        # "Where could we give next?" is a suggestion, unless the need is asked
+        if what and not (what in ("overview", "expect", "place") and suggest.wanted(low, future)):
             p.kind, p.order, p.than, p.limit, p.unknown = "plan", None, None, None, []
-            p.extra = {"levels": 1} if plan.levels(low_, "item" in p.where) else {}
+            p.extra = {"ask": what, "low": low_, "number": number}
+            p.where = p.where or again_ or {}
+            bare = on and not p.where and not p.times and len(raw) < 5 and not re.search(r"\b(?:what|which|all|every|each|kya kya|sab|list|items?)\b|क्या क्या|सब|कौन", low_)
+            if on and (bare or re.search(r"\b(?:it|them|they|this|that|these|those|isk[aie]|usk[aie]|ye|yah|inka)\b|इस|इन", low_)) and not p.where:
+                p.where = dict(on["where"])
+            if on and not p.times and not ahead.feast(low_, now) and not re.search(r"\bnow\b|abhi|अभी", low_) and len(raw) < 9 and not re.search(r"\b(?:each|every|all|which)\b", low_):
+                p.times = on["times"]
             return p
 
         # ---------- what could be given next ----------
@@ -209,7 +239,7 @@ class Mind:
         if p.kind == "compare" or len(times) > 1:
             unknown[:] = [u for u in unknown if u not in ("jyada", "zyada", "jada", "jyda", "adhik", "kam", "ज्यादा", "अधिक", "कम", "more", "less", "fewer")]
         if future and len(times) == 1 and not has("how to"):
-            p.kind = "outlook"      # nothing is entered for the future yet, so it can only be an estimate
+            p.kind, p.extra = "plan", {"ask": "overview", "low": low_}      # nothing is entered for the future yet, so it can only be an estimate
             return p
         kind = p.kind if p.kind in ("compare", "rank") else "price" if p.kind == "price" else self._cue(s, has, p, moved, nums, low)
         if kind is None:
@@ -243,6 +273,8 @@ class Mind:
         marked = bool(FOLLOW.search(question))
         # Without such a word only a scrap of a question goes on: "last year?", "Babina?", "by month", "in rupees"
         scrap = len(x) <= 3 and not unknown and not moved and not has("stock", "about", "price", "list", "which", "what", "all", "how many", "summary") and p.kind in ("total", "unknown", "trend", "profile", "list") and len(p.said) == 1 or not p.said and order and len(x) <= 2
+        if state and state["kind"] == "plan" and (p.said or re.search(r"\d+ (?:months?|mahin)|\d+ महीन", low)) and (marked or len(x) <= 3 and not has("which", "what", "who", "how many", "stock", "price", "list", "entries", "all")) and not re.search(ahead.PAST + r"|कौन|किस|\bkis|\bkaun", low) and not moved and p.kind in ("total", "unknown", "list", "trend", "profile", "count"):
+            return self._go_on(p, state, s)
         if state and state["kind"] in GOES_ON and (p.said or order) and (scrap or marked and p.kind in ("total", "unknown", "list", "rank", "trend", "stock", "profile", "missing", "count", "price", "compare")):
             return self._go_on(p, state, s)
         return self._finish(p, s, has)
@@ -305,7 +337,7 @@ class Mind:
             return "stock"
         if has("price") and not moved and p.measure != "value":
             return "price"
-        if has("runout", "need", "forecast") and not (moved and p.times) and not has("empty"):
+        if has("runout", "need", "forecast") and not (moved and p.times) and not (p.times and all(t["to"] and t["to"] < self.data.today for t in p.times) and re.search(r"\b(?:was|were|did)\b", low)) and not has("empty"):
             return "outlook"
         if has("stock", "empty", "low") and not (moved and not has("now", "stock")):
             if p.measure == "value":
@@ -393,6 +425,11 @@ class Mind:
     def _go_on(self, p, state, s):
         """"And coat?", "last year?", "by month": the question before, with one part changed."""
         n = Plan(**{**state, "where": dict(state["where"]), "extra": dict(state["extra"])})
+        if n.kind == "plan":
+            p.group = p.order = None
+            said = fold(p.text)
+            if p.times or re.search(r"\d+ (?:months?|mahin)|\d+ महीन", said):
+                n.extra["low"], n.times = said, []
         n.text, n.unknown, n.guesses, n.said, n.sure = p.text, p.unknown, p.guesses, p.said + ["before"], 1.0
         goods = {"item", "category", "department"}
         if p.where:

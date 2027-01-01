@@ -79,6 +79,45 @@ class Questions(unittest.TestCase):
         p, a = self.ask("forecast of saris for next 6 months")
         self.assertEqual(6, len(a["value"]))
 
+    def test_the_time_to_come(self):
+        p, a = self.ask("can we donate 100000 saris next month")
+        have = self.data.one("SELECT in_stock FROM stock WHERE item = 'Sari'")
+        self.assertEqual(("enough", have - 100000), (p.extra["ask"], a["value"]))
+        self.assertIn("**No. Sari:**", a["text"])
+        # Goes on with the goods and the months of the answer before
+        p, a = self.ask("what should we buy for next 6 months")
+        p, a = self.ask("how much will it cost?", p.state())
+        self.assertEqual(("money", 1), (p.extra["ask"], len(p.times)))
+        p, a = self.ask("when will coat finish")
+        p, a = self.ask("how much to order?", p.state())
+        self.assertEqual(("buy", ["Coat"]), (p.extra["ask"], p.where.get("item")))
+        # Twice as much can never mean less to buy
+        p, a = self.ask("what should we buy for next 3 months")
+        q, b = self.ask("what if twice as much is given in next 3 months")
+        usual = dict(a["value"])
+        self.assertTrue(all(n >= usual[i] for i, n in b["value"]))
+
+    def test_every_offered_question_is_understood(self):
+        for start in ("forecast", "what should we buy now", "sari forecast", "when will coat finish", "budget", "what if donation doubles", "will donation increase next year", "which month will be busiest", "how accurate is the forecast", "अनुमान", "साड़ी कब खत्म होगी"):
+            seen, todo = set(), [start]
+            while todo:
+                q = todo.pop()
+                if q not in seen:
+                    seen.add(q)
+                    p, a = self.ask(q)
+                    self.assertIn(p.kind, ("plan", "suggest"), q)
+                    self.assertFalse(p.unknown, q)
+                    todo += a.get("next", [])
+
+    def test_the_future_keeps_to_the_rights(self):
+        less = {k: v for k, v in T.items() if k != "stock"}
+        less["info"] = {"columns": ["key", "value"], "rows": [["reports", "1"], ["values", ""], ["stock", ""], ["own", ""]]}
+        d = Data(less, TODAY)
+        m = Mind(d)
+        for q in ("what should we buy now", "is the stock enough for next month", "budget for next year", "which items will finish first"):
+            self.assertTrue(Answer(d, m, "en").run(m.read(q)).get("denied"), q)
+        self.assertNotIn("Rs.", Answer(d, m, "en").run(m.read("forecast for next 3 months"))["text"])
+
     def test_every_question_of_the_list(self):
         db = sqlite3.connect(":memory:")
         for n, t in T.items():
@@ -91,7 +130,7 @@ class Questions(unittest.TestCase):
             with self.subTest(q):
                 p, a = self.ask(q)
                 if want.startswith("="):
-                    self.assertIn(p.kind, want[1:].split(","), a["text"])
+                    self.assertIn(f"plan:{p.extra['ask']}" if ":" in want else p.kind, want[1:].split(","), a["text"])
                 else:
                     want = db.execute(want).fetchall()
                     self.assertTrue(right(want, a.get("value"), p.kind), f"{want[:5]} is not {str(a.get('value'))[:200]}\n{p}")

@@ -1045,5 +1045,10 @@
  "Worked out from the entries of the register.": "रजिस्टर की एंट्रियों से निकाला गया।",
  "The assistant can only read, never change anything.": "सहायक सिर्फ पढ़ सकता है, कुछ बदल नहीं सकता।",
  "Set up the Python assistant": "पायथन सहायक लगाएं",
- "A general answer of the AI model, not from the register. It can be wrong.": "यह AI मॉडल का आम जवाब है, रजिस्टर से नहीं। यह गलत हो सकता है।"
+ "A general answer of the AI model, not from the register. It can be wrong.": "यह AI मॉडल का आम जवाब है, रजिस्टर से नहीं। यह गलत हो सकता है।",
+ "You can also ask:": "यह भी पूछ सकते हैं:",
+ "What should we buy now?": "अभी क्या क्या मंगाना है?",
+ "Is our stock enough for next month?": "क्या अगले महीने के लिए स्टॉक काफी है?",
+ "What will probably be given in the next 3 months?": "अगले 3 महीने में शायद कितना दिया जाएगा?",
+ "Budget for next year": "अगले साल का बजट"
 }

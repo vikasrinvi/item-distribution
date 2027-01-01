@@ -197,9 +197,13 @@ class Rules
     }
 
     /** @return string[] questions this user can ask */
-    public static function examples(User $u): array
+    public static function examples(User $u, bool $python = false): array
     {
+        // What only the Python assistant can work out
+        $ahead = $python && $u->allows('reports.view') && $u->allows('stock.view') ? [__('What should we buy now?'), __('Is our stock enough for next month?'), __('What will probably be given in the next 3 months?'), __('Budget for next year')] : [];
+
         return array_slice(array_filter([
+            ...$ahead,
             $u->allows('stock.view') ? __('How many saris are in stock?') : null,
             $u->allows('reports.view') ? __('Which 10 places got the most this year?') : null,
             $u->allows('reports.view') ? __('Which goods will run out soon?') : null,
@@ -207,6 +211,6 @@ class Rules
             __('Show the last 5 donations'),
             $u->allows('reports.view') ? __('Give me a summary of this year') : null,
             __('How do I correct a wrong entry?'),
-        ]), 0, 6);
+        ]), 0, $ahead ? 9 : 6);
     }
 }

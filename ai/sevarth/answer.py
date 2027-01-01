@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from . import check, plan, suggest, talk, topics, when
+from . import ahead, check, suggest, talk, topics, when
 from .names import Names
 from .words import fold, tokens
 
@@ -876,36 +876,11 @@ class Answer:
     # ---------- analysis ----------
 
     def do_outlook(self, p):
-        rows = self.d.rows("SELECT item, have, need, lasts_until, to_order, state FROM outlook")[1] if self.d.has("outlook") else []
-        pick = set(self.d.list("SELECT item FROM stock" + self.where(p, [], table="stock")[0], self.where(p, [], table="stock")[1])) if p.where and self.d.has("stock") else None
-        rows = [r for r in rows if pick is None or r[0] in pick]
-        fc = self.d.rows("SELECT month, expected, low, high, figure, error FROM forecast")[1] if self.d.has("forecast") and not p.where else []
-        lines = []
-        if rows:
-            self.table(self.t("How long the stock will last", "स्टॉक कब तक चलेगा"), [(WORD["item"][self.hi], "text"), (self.t("In stock", "स्टॉक में"), "qty"), (self.t("Need in 12 months", "12 महीने की जरूरत"), "qty"), (self.t("Lasts until", "कब तक"), "text"), (self.t("To order", "मंगाना है"), "qty")], [(self.name("item", r[0]), r[1], r[2], self._until(r), r[4] or None) for r in rows])
-        self.out["value"] = [[r[0], r[4]] for r in rows]
-        if len(rows) == 1:
-            i, have, need, until, order, state = rows[0]
-            lines.append(self.t(f"{i}: **{num(have)}** in stock, about {num(need)} needed in the next 12 months.", f"{self.name('item', i)}: स्टॉक में **{num(have)}**, अगले 12 महीनों में करीब {num(need)} चाहिए।"))
-            lines.append(self.t(f"It lasts until about {until}. To cover the year, order about **{num(order)}**.", f"यह करीब {until} तक चलेगा। साल भर के लिए करीब **{num(order)}** मंगाएं।") if until and order else self.t("That is enough for the year." if need else "It was not given in the last two years.", "यह साल भर के लिए काफी है।" if need else "पिछले दो साल में यह नहीं दिया गया।"))
-        elif rows:
-            soon = [r for r in rows if r[5] in ("soon", "out")]
-            lines.append(self.t(f"**{self.many(len(soon), 'item')}** need{'s' * (len(soon) == 1)} new stock soon:" if soon else "No item runs out soon.", f"**{len(soon)} सामान** जल्दी मंगाने हैं:" if soon else "कोई सामान जल्दी खत्म नहीं हो रहा।"))
-            lines += [self.t(f"- {self.name('item', r[0])}: {num(r[1])} in stock, order about **{num(r[4])}**", f"- {self.name('item', r[0])}: स्टॉक में {num(r[1])}, करीब **{num(r[4])}** मंगाएं") for r in soon[:8]]
-        if fc:
-            cash = fc[0][4] == "value"
-            say = lambda n: (self.t("Rs. ", "रु. ") if cash else "") + money(n)
-            lines.append(self.t("Expected to be given: ", "दिए जाने का अनुमान: ") + ", ".join(f"{self.name('month', m)} {say(e)}" for m, e, *_ in fc[:3]) + ".")
-            lines.append(self.t(f"These are estimates from earlier years. In tests they were off by {100 * fc[0][5]:.0f}% on average.", f"ये पिछले सालों से लगाए अनुमान हैं। जांच में औसतन {100 * fc[0][5]:.0f}% का अंतर रहा।"))
-            if p.times:     # "next month?": the estimate for the months is what was asked
-                lines = lines[-2:] + lines[:-2]
-        elif rows:
-            lines.append(self.t("The need is estimated from the last two years.", "जरूरत का अनुमान पिछले दो साल से लगाया गया है।"))
-        self.link("dashboard")
-        return self.say(*lines) if lines else self.say(self.t("There is not enough history for an estimate.", "अनुमान के लिए पुराना हिसाब काफी नहीं है।"))
-
-    def _until(self, r):
-        return r[3] or (self.t("over two years", "दो साल से ज्यादा") if r[2] else self.t("not used", "इस्तेमाल नहीं"))
+        """What the other rules took for a question about the need, without one of the clear signs of ahead.py."""
+        low = fold(p.text or "")
+        p.extra = {"ask": "buy" if re.search(ahead.BUY + r"|need|chahiye|require|zaru?r|low|kam\b|चाहिए|जरूरत|कम", low) else "out" if re.search(r"stock|last|finish|run|khatam|स्टॉक|खत्म", low) else "overview", "low": low, **p.extra}
+        p.kind = self.out["kind"] = "plan"
+        return ahead.run(self, p)
 
     def do_summary(self, p):
         t = p.times[0] if p.times else when.fy(when.fy_of(date.fromisoformat(self.d.today)))
@@ -974,7 +949,7 @@ class Answer:
         return self.say(*lines)
 
     def do_plan(self, p):
-        return plan.run(self, p)
+        return ahead.run(self, p)
 
     def do_check(self, p):
         return check.run(self, p)

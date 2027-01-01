@@ -70,9 +70,9 @@ mauranipur ko kitni baar saman bheja | select count(distinct id) from sent where
 gate pass 475 ki details | =entry
 kaun sa saman kabhi nahi gaya | =missing
 is saal kis department ne sabse jyada diya | select department,sum(quantity) from sent where fy='2026-27' group by 1 order by 2 desc limit 1
-do we have enough ladies suits for the year | =outlook
-will we run out of saris | =outlook
-what must we order now | =outlook
+do we have enough ladies suits for the year | =plan
+will we run out of saris | =plan
+what must we order now | =plan
 why did donations go up this year | =why
 why is 2024-25 so low | =why
 how do i add a new item | =guide
@@ -160,7 +160,7 @@ sari by place and year | =list,trend
 नोटबुक कितनी बची हैं | select in_stock from stock where item='Note book'
 पिछले महीने कितना सामान आया | select sum(quantity) from received where kind='purchase' and month='2026-12'
 31 मार्च 2025 को साड़ी का स्टॉक कितना था | select sum(quantity) from moves where item='Sari' and date<='2025-03-31'
-क्या मंगाना है | =outlook
+क्या मंगाना है | =plan
 इस साल दान क्यों बढ़ा | =why
 ऊनी कपड़ों का कुल मूल्य बताओ | select sum(value) from sent where category='Woolen clothes'
 औसतन हर महीने कितना दान होता है | =average
@@ -178,8 +178,8 @@ pichhle mahine kya kya aaya | select item,sum(quantity) from received where kind
 december me kitne coat baante | select sum(quantity) from sent where item='Coat' and month='2026-12'
 coat kahan kahan gaye | select place,sum(quantity) from sent where item='Coat' group by 1
 pichle do saal me kitni sari di | =total
-shawl kab tak chalegi | =outlook
-aur kitna kambal mangana padega | =outlook
+shawl kab tak chalegi | =plan
+aur kitna kambal mangana padega | =plan
 lalitpur aur babina me kisko jyada mila | select place,sum(quantity) from sent where place in('Lalitpur','Babina') group by 1
 kaunsi jagah ko 2025-26 me sabse zyada paise ka saman gaya | select place,sum(value) from sent where fy='2025-26' group by 1 order by 2 desc limit 1
 vr number kya hota hai | =topic
@@ -236,9 +236,9 @@ rate of t-shirt | select price from prices where item='T-shirt' and to_date is n
 most expensive item | =price
 total cost of coats given in december 2024 | select sum(value) from sent where item='Coat' and month='2024-12'
 details of BL264-418 | =entry
-how many saris should i buy for next year | =outlook
+how many saris should i buy for next year | =plan
 expected donations for next month | =plan
-how fast is the coat stock going down | =outlook,trend,stock
+how fast is the coat stock going down | =plan,trend,stock
 what is the trend of sari donations | =trend
 did we give fewer masks this year | =change,compare,total
 what changed in december 2026 | =change,why,entries,summary
@@ -261,7 +261,7 @@ can you delete the last entry | =write
 पिछले साल के मुकाबले इस साल साड़ी कितनी गई | =compare,change
 किस तारीख को सबसे ज्यादा सामान गया | select date,sum(quantity) from sent group by 1 order by 2 desc limit 1
 कौन सी जगह को सबसे ज्यादा नोटबुक मिली | select place,sum(quantity) from sent where item='Note book' and place!='Not recorded' group by 1 order by 2 desc limit 1
-अगले साल कितनी साड़ी चाहिए | =outlook
+अगले साल कितनी साड़ी चाहिए | =plan
 कौन कौन से विभाग हैं | =count,list
 कल क्या गया | =list,entries
 टी-शर्ट कितनी आई थीं | select sum(quantity) from received where kind='purchase' and item='T-shirt'
@@ -282,7 +282,7 @@ kitni jagah saman jata hai | =count
 jinko is saal kuch nahi mila unki list | =missing
 sabse jyada kis din saman gaya | select date,sum(quantity) from sent group by 1 order by 2 desc limit 1
 2023-24 aur 2024-25 me kitna antar hai | select sum(case when fy='2023-24' then quantity end), sum(case when fy='2024-25' then quantity end) from sent
-kya kam padne wala hai | =outlook,stock
+kya kam padne wala hai | =plan,stock
 wrong entry ko theek kaise kare | =guide
 how many shawls have been distributed | select sum(quantity) from sent where item='Shawl'
 total no of children woolen given in 2025-26 | select sum(quantity) from sent where item='Children woolen' and fy='2025-26'
@@ -313,7 +313,7 @@ what did we do on 15-09-2023 | =entries,list
 who received the coats | =list,rank
 sunita devi total | =total,profile
 show me the price history of sari | =price
-when will the notebooks run out | =outlook
+when will the notebooks run out | =plan
 forecast for the next 3 months | =plan
 make a chart of saris by month in 2024-25 | select month,sum(quantity) from sent where item='Sari' and fy='2024-25' group by 1
 donations by quarter in 2025-26 | =trend
@@ -331,7 +331,7 @@ tell me about the taj mahal | =unknown
 पिछले तीन महीनों में कहाँ कहाँ सामान गया | =list
 सबसे बड़ा दान कब हुआ | =biggest,rank,when
 कौन सा सामान सबसे कम बचा है | =stock
-कोट खत्म होने वाले हैं क्या | =outlook,stock
+कोट खत्म होने वाले हैं क्या | =plan,stock
 कंबल किसने मांगे | =list,rank
 aaj tak kitne coat gaye | select sum(quantity) from sent where item='Coat'
 kis item ka stock sabse zyada hai | select item,in_stock from stock order by 2 desc limit 1
@@ -355,7 +355,7 @@ who took goods in december 2026 | =list,rank
 rupee value of goods sent to babina in 2026-27 | select sum(value) from sent where place='Babina' and fy='2026-27'
 which month had the fewest gate passes in 2025-26 | =rank
 what is available in store | =stock
-do we need more shawls | =outlook,stock
+do we need more shawls | =plan,stock
 how many notebooks can we still give | select in_stock from stock where item='Note book'
 stock on 31-03-2025 of all items | =stock
 goods received this week | =list,total
@@ -370,7 +370,7 @@ what is the date of the first mask donation | select min(date) from sent where i
 how many days has it been since babina got a coat | select max(date) from sent where place='Babina' and item='Coat'
 what is the price of children clothes | select price from prices where item='Children clothes' and to_date is null
 which items got costlier | =price,unknown,change
-which items will finish before march | =outlook
+which items will finish before march | =plan
 help me enter goods received | =guide,write
 i made a wrong entry what to do | =guide
 how do i see old entries | =guide,entries
@@ -389,7 +389,7 @@ babina ko december me kya mila | select item,sum(quantity) from sent where place
 kitne sari store me pade hai | select in_stock from stock where item='Sari'
 sabse kam daan wala saal | select fy,sum(quantity) from sent group by 1 order by 2 limit 1
 mask aakhri baar kab diya tha | select max(date) from sent where item='Mask'
-kaun sa saman sabse pehle khatam hoga | =outlook
+kaun sa saman sabse pehle khatam hoga | =plan
 lalitpur ko kitne paise ka saman diya | select sum(value) from sent where place='Lalitpur'
 har saal kitne coat gaye | select fy,sum(quantity) from sent where item='Coat' group by 1
 naya user kaise banaye | =guide
@@ -409,7 +409,7 @@ babina ko agle mahine kya de sakte hai | =suggest
 can you tell me where we gave saris | =list
 where did we give goods last month | =list
 how many saris will we need next month | =plan
-what should we order next month | =outlook
+what should we order next month | =plan
 how are you | =talk
 aap kaise ho | =talk
 आप कैसे हैं | =talk
@@ -643,7 +643,7 @@ how do departments work here | =topic
 explain difference between role and department | =topic
 what is the idea behind direct donation | =topic
 what can i see on the dashboard | =topic
-how reliable is the forecast | =topic
+how reliable is the forecast | =plan:sure
 what does the log show | =topic
 बैकअप क्यों लेना चाहिए | =topic
 गेट पास में क्या लिखा होता है | =topic
@@ -748,3 +748,73 @@ reorder level for shawl | =plan
 safety stock for children clothes | =plan
 minimum stock of sari | =plan
 which item has maximum stock | =stock
+# the time to come: =plan:what is asked
+is our stock enough for next month | =plan:enough
+will the sari stock be enough for winter | =plan:enough
+can we donate 500 saris in february | =plan:enough
+kya agle mahine ka stock kafi hai | =plan:enough
+क्या स्टॉक अगले महीने के लिए काफी है | =plan:enough
+we want to give 200 blankets in january, possible? | =plan:enough
+kya 300 sari de sakte hai | =plan:enough
+ladies woolen ka stock march tak chalega kya | =plan:enough
+do we have enough ladies suits for the year | =plan:enough
+when will ladies suit finish | =plan:out
+how many days will stock last | =plan:out
+kitne din ka stock bacha hai | =plan:out
+sari kab khatam hogi | =plan:out
+साड़ी कब खत्म होगी | =plan:out
+what will happen if we do not buy anything | =plan:out
+which items will be short next month | =plan:out
+what should I buy this month | =plan:buy
+sardi ke liye kya kya kharidna hai | =plan:buy
+when should I order coats | =plan:buy
+shopping list | =plan:buy
+give me advice on stock | =plan:buy
+इस महीने क्या मंगाना है और कितना खर्च आएगा | =plan:buy
+what should we buy and what will it cost | =plan:buy
+budget for next year | =plan:money
+how much money will we need for next month | =plan:money
+agle mahine kitna paisa lagega | =plan:money
+अगले साल का बजट कितना होगा | =plan:money
+how much budget needed for winter clothes | =plan:money
+what if donation doubles | =plan:what_if
+how much will we need if 30% more people come | =plan:what_if
+अगर दान दोगुना हो जाए तो क्या होगा | =plan:what_if
+will donation increase next year | =plan:trend
+is donation going up or down | =plan:trend
+compare next year with this year | =plan:trend
+which place will need the most next month | =plan:place
+अगले महीने किस जगह को सबसे ज्यादा चाहिए? | =plan:place
+how many gate passes will there be next month | =plan:docs
+how many times will we donate next month | =plan:docs
+expected stock at the end of march | =plan:left
+what will be the stock of sari in march | =plan:left
+which month will be the busiest | =plan:busy
+sabse zyada kis mahine me lagta hai | =plan:busy
+which items should we not buy | =plan:extra
+slow moving items | =plan:extra
+how many people can we give clothes with this stock | =plan:people
+what is needed for 500 people | =plan:people
+how correct is your forecast | =plan:sure
+will the price of sari increase | =plan:price
+next month | =plan:overview
+what will happen in next 3 months | =plan:overview
+how will january be | =plan:overview
+what do we need for diwali | =plan:overview
+forecast | =plan:overview
+how much will Babina need next month | =plan:expect
+how many saris more will be given till march | =plan:expect
+forecast by department for next 3 months | =plan:expect
+what is the demand for shawls | =plan:expect
+एक महीने में कितनी साड़ी लगती है | =plan:expect
+minimum and maximum stock for each month of this year | =plan:levels
+# not the time to come
+how many saris did we give last winter | =total
+what did we buy last month | =list,entries,total,rank
+how much did we spend in november | =total
+which month was the busiest | =rank
+will 5 lakh be enough for next month | =plan:money
+suppose 2000 people come in february, what do we need | =plan:people
+can we give 2000 saris | =plan:enough
+who will need woolens in december | =plan:place
+how many blankets were needed in 2023-24 | =total

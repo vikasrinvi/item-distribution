@@ -97,7 +97,7 @@ class Assistant
             'by' => $model ? ($talk ? 'general' : 'model') : ($talk ? 'talk' : 'python'), 'model' => $model ? $this->model->name : null, 'state' => $a['state'] ?? null, 'sql' => $a['sql'] ?? null,
             'note' => empty($a['model_error']) ? null : __('The AI model did not answer, so the built-in assistant did.'),
             'odd' => $model && ! $talk ? self::unproven($a['text'], $a['proof'] ?? [$question]) : [],
-        ]) + ['sources' => $this->shown($a, ! $model)]];
+        ]) + ['next' => array_slice(array_filter($a['next'] ?? [], 'is_string'), 0, 4), 'sources' => $this->shown($a, ! $model)]];
     }
 
     /** The table, chart and links of a Python answer, in the form the page shows and keeps. */
