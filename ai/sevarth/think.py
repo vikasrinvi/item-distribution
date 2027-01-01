@@ -80,8 +80,11 @@ class Mind:
         on = state if state and state["kind"] == "plan" else None
         if on and not what and not checking and len(raw) < 9:
             what = ahead.find(low_, True, {**on["where"], **named_}, number, now) if re.search(r"\b(?:it|them|they|this|that|these|those|cost|budget|buy|order|finish|enough|kharch\w*|paisa|khatam|mangana|kafi|isk[aie]|usk[aie]|ye|yah|inka)\b|खर्च|खत्म|मंगा|काफी|इस", low_) and not old else None
+        about = None if checking else ahead.how(low_, on and (on["extra"].get("about") or on["extra"].get("ask")))
+        if about:
+            what = "how"
         # "And for next 6 months?" asks the same again
-        if on and what in (None, "overview", "expect") and future and not named_ and len(raw) < 8 and (FOLLOW.search(question) or not re.search(r"\b(?:will|what|how|forecast)\b", low_)):
+        if on and not about and what in (None, "overview", "expect") and future and not named_ and len(raw) < 8 and (FOLLOW.search(question) or not re.search(r"\b(?:will|what|how|forecast)\b", low_)):
             what, low_ = on["extra"].get("ask", "overview"), low_
             again_ = dict(on["where"])
         else:
@@ -120,7 +123,9 @@ class Mind:
         # "Where could we give next?" is a suggestion, unless the need is asked
         if what and not (what in ("overview", "expect", "place") and suggest.wanted(low, future)):
             p.kind, p.order, p.than, p.limit, p.unknown = "plan", None, None, None, []
-            p.extra = {"ask": what, "low": low_, "number": number}
+            p.extra = {"ask": what, "low": low_, "number": number, **({"about": about} if about else {})}
+            if about and on and not p.where:
+                p.where, p.times = dict(on["where"]), p.times or on["times"]
             p.where = p.where or again_ or {}
             bare = on and not p.where and not p.times and len(raw) < 5 and not re.search(r"\b(?:what|which|all|every|each|kya kya|sab|list|items?)\b|क्या क्या|सब|कौन", low_)
             if on and (bare or re.search(r"\b(?:it|them|they|this|that|these|those|isk[aie]|usk[aie]|ye|yah|inka)\b|इस|इन", low_)) and not p.where:

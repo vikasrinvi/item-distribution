@@ -109,6 +109,17 @@ class Questions(unittest.TestCase):
                     self.assertFalse(p.unknown, q)
                     todo += a.get("next", [])
 
+    def test_the_calculation_is_explained_with_the_figures_of_the_answer(self):
+        p, a = self.ask("minimum and maximum stock of sari for each month")
+        q, b = self.ask("how are you calculating min and max", p.state())
+        self.assertEqual(("how", ["Sari"]), (q.extra["ask"], q.where["item"]))
+        self.assertEqual(a["value"][0][1:], b["value"])
+        q, b = self.ask("why so much?", q.state())
+        self.assertEqual("levels", q.extra["about"])
+        p, a = self.ask("how many saris should we buy for the next 3 months")
+        q, b = self.ask("how did you calculate this", p.state())
+        self.assertEqual(("buy", a["value"][0][1]), (q.extra["about"], b["value"]))
+
     def test_the_future_keeps_to_the_rights(self):
         less = {k: v for k, v in T.items() if k != "stock"}
         less["info"] = {"columns": ["key", "value"], "rows": [["reports", "1"], ["values", ""], ["stock", ""], ["own", ""]]}

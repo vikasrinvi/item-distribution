@@ -48,6 +48,25 @@ def factor(low: str):
     return None
 
 
+def how(low: str, on: str = None):
+    """"How do you calculate min and max?": what is to be explained, or None. "on": what the answer before was about."""
+    r = lambda x: re.search(x, low)
+    calc = r(r"\bcal+[ck]?\w*l\w*t\w*|\bcompute\w*|\bformula\b|\blogic\b|\bbasis\b|\bmethod\w*|\bwork(?:s|ed|ing)? (?:it |this |that |them )?out\b|\bderive\w*|\bdetermin\w*|\bdecid\w*|\barriv\w*|\bnik[a]+l\w*|\bhisa+b (?:lag|kar|ki|nik)\w*|\baa?dha+r\b|\bganana\b|निकाल|निकला|हिसाब (?:लगा|कर|कि)|आधार|गणना|फॉर्मूला|सूत्र")
+    ask = r(r"\b(?:how|why|explain\w*|what is the|which|what basis|tell|show|kais[aei]|kyu\w*|kyon|kis|kya|samjha\w*|batao)\b|कैसे|क्यों|किस|समझा|बता") or len(low.split()) < 5
+    about = "levels" if r(r"\bmin(?:imum)?\b|\bmax(?:imum)?\b|\bat (?:least|most)\b|safety stock|stock levels?|re-?order level|kam se kam|nyunt\w*|adhikt\w*|न्यूनतम|अधिकतम|कम से कम|ज्यादा से ज्यादा") else \
+        "money" if r(r"\bbudget|बजट|\b(?:expected|future) cost") else "buy" if r(r"\b(?:buy\w*|order|purchase) (?:list|quantity|figures?|amount)|\bto (?:buy|order)\b|खरीद|मंगा") else "out" if r(r"\bfinish|run out|khatam|खत्म") else \
+        "expect" if r(r"\bfor(?:e)?cast|estimat|predict|\bguess|\bexpected|anuman|andaz|अनुमान|अंदाज") else None
+    if re.search(r"\b(?:vr|gate ?pass|login|password|percent\w*|average|opening|closing)\b", low):
+        return None
+    if about and ask and (calc or r(r"\bhow (?:does|do|is|are|did) .*\b(?:work|made|come|get|got|fixed|set)\b|\bexplain|samjha|समझा") or about == "levels" and r(r"\bmeaning\b|matlab|मतलब|\bwhat (?:do|does|is) .*\bat (?:least|most)\b")):
+        return about
+    this = r(r"\b(?:this|that|these|those|it|you|number\w*|figures?|ye|yah|yeh|isk[aie]|inka)\b|यह|ये|इस")
+    other = r(r"\b(?:stock|values?|donations?|price|year|month|items?|places?)\b|स्टॉक|दान|कीमत|मूल्य")
+    if on and len(low.split()) < 10 and (calc and ask and (this or not other) or r(r"^ *(?:but |so )?(?:why|how|how so|kaise|kyu\w*|kyon|कैसे|क्यों)\b *(?:this |so |only |sirf )?(?:much|many|many\?|\d[\d,]*|itn[aie]|इतन\S*)? *\??$|\bhow (?:did|do) you (?:get|know|say)\b|\bwhy (?:did|do) you say\b|\bwhere (?:did|do|does) .*\bfrom\b|\bexplain\b.*\b(?:this|it)\b|^ *explain *$|\b(?:ye|yah|yeh|itn[aie]) kaise\b|यह कैसे|ये कैसे|इतना कैसे")):
+        return on if on in ("levels", "money", "buy", "out") else "buy" if on in ("enough", "what_if", "extra") else "expect"
+    return "all" if calc and ask and not other and not on and len(low.split()) < 9 and not r(r"\bdecid|aa?dha+r card|आधार कार्ड") else None
+
+
 def find(low: str, ahead: bool, where: dict, number=None, today="2000-01-01"):
     """What is asked about the time to come, or None. "ahead": a period named in the question is not over yet."""
     low = " " + low.strip() + " "
@@ -299,6 +318,8 @@ class Ahead:
 
     def next(self, *q):
         """Questions that can be asked with one press."""
+        if self.p.extra.get("ask") not in ("how", "sure", "price", "people", "extra"):
+            q = (*q[:3], self.t("How did you calculate this?", "यह कैसे निकाला?"))
         self.me.out["next"] = [x for x in q if x and x.strip(" ?").lower() != (self.p.text or "").strip(" ?").lower()][:4]
 
     def nothing(self):
@@ -786,6 +807,82 @@ class Ahead:
             r and lines.append(f"- {self.item(i)}: " + ", ".join(t(f"Rs. {self.f(a)} from {me.day(b)}", f"{me.day(b)} से रु. {self.f(a)}") for a, b in r[-4:]) + ".")
         lines.append(t("To be careful, add about 5 to 10% to the budget.", "सावधानी के लिए बजट में 5 से 10% जोड़ लें।"))
         self.next(t("Budget for next year", "अगले साल का बजट"))
+        return me.say(*lines)
+
+    def do_how(self):
+        """The calculation itself, step by step, with the real figures of one item."""
+        me, t, h, f = self.me, self.t, self.all, self.f
+        about = self.p.extra.get("about") or "all"
+        pool = self.kept or self.items
+        # The example: the item asked for, or one that is given every year
+        firm = [i for i in pool if not self.odd(i) and self.have.get(i)] or pool
+        month = self.months[0]
+        i = pool[0] if len(pool) == 1 else max(firm, key=lambda i: (min(3, sum(x > 0 for x in h.past(i, month, h.now))), self.worth(i, h.usual(i, month, h.now)), h.usual(i, month, h.now)))
+        nm = self.item(i)
+        year = lambda k, m: (lambda n0: str((n0 - 12 * k) // 12))(next(x for x in range(m, m - 600, -12) if x < h.now))
+        mon = lambda m: self.month(m).rsplit(" ", 1)[0]
+
+        def past(m):
+            return ", ".join(t(f"{f(q)} in {year(k, m)}", f"{year(k, m)} में {f(q)}") for k, q in enumerate(h.past(i, m, h.now))) or t("nothing yet", "अभी कुछ नहीं")
+
+        def usual(m):
+            """(the calculation written out, its result)"""
+            v = h.past(i, m, h.now)
+            w = (3, 2, 1)[:len(v)]
+            x = h.usual(i, m, h.now)
+            return (f"({' + '.join(f'{f(q)} × {k}' for q, k in zip(v, w))}) ÷ {sum(w)} = {f(x)}" if len(v) > 1 else f(x)), x
+
+        gone = h.by.get(i, {}).get(h.now, 0)
+        off = lambda m: t(f" {f(gone)} were already given this month, they are taken off.", f" इस महीने {f(gone)} दिए जा चुके हैं, वे घटाए हैं।") if m == h.now and gone else ""
+        what = {"levels": t("the minimum and maximum", "न्यूनतम और अधिकतम"), "money": t("the budget", "बजट"), "buy": t("how much to buy", "कितना खरीदना है"), "out": t("when the stock is finished", "स्टॉक कब खत्म होगा"), "all": t("the forecast, the minimum and the maximum", "अनुमान, न्यूनतम और अधिकतम")}.get(about, t("the forecast", "अनुमान"))
+        lines = [t(f"**This is how I calculate {what}.** Example: {i}, {self.month(month)}.", f"**{what}: मैं ऐसे निकालता हूं।** उदाहरण: {nm}, {self.month(month)}।"),
+                 t(f"**1. I look at the same month of the last 3 years.** {i} given in {mon(month)}: {past(month)}.", f"**1. पिछले 3 साल का वही महीना देखता हूं।** {mon(month)} में {nm} दिया: {past(month)}।")]
+        step = 2
+        v = h.past(i, month, h.now)
+        if about in ("levels", "all"):
+            best, side = max(v or [0]), [(max(h.past(i, month + k, h.now) or [0]), month + k) for k in (-1, 1)]
+            big, at = max(side)
+            lo = h.least(i, month, h.now)
+            x, y = self.safe(i, month, h), self.usual(i, month + 1, h)
+            a, b = nice(x), max(nice(x), nice(x + y))
+            text = t(f"**{step}. Minimum = the highest of these: {f(best)}.**", f"**{step}. न्यूनतम = इनमें सबसे बड़ा: {f(best)}।**")
+            text += t(f" The month beside it, {mon(at)}, had up to {f(big)}. Half of that is {f(big / 2)}", f" पास के महीने {mon(at)} में {f(big)} तक दिए गए। उसका आधा {f(big / 2)} है") + (t(", which is more, so I take it, because a donation can move by a month.", ", जो ज्यादा है, इसलिए वही लिया, क्योंकि दान एक महीना आगे-पीछे हो सकता है।") if big / 2 > best else t(", which is not more.", ", जो ज्यादा नहीं है।"))
+            lines.append(text + off(month) + t(f" Rounded: **{f(a)}**.", f" गोल करके: **{f(a)}**।"))
+            calc, u = usual(month + 1)
+            lines.append(t(f"**{step + 1}. Maximum = the minimum + what the next month usually needs**, so that there is time to order. {mon(month + 1)} was {past(month + 1)}. The newest year counts 3 times, the one before 2 times: {calc}.", f"**{step + 1}. अधिकतम = न्यूनतम + अगले महीने की आम जरूरत**, ताकि मंगाने का समय मिले। {mon(month + 1)} में: {past(month + 1)}। सबसे नया साल 3 बार गिना, उससे पहले का 2 बार: {calc}।") + t(f" So {f(x)} + {f(y)}, rounded: **{f(b)}**.", f" इसलिए {f(x)} + {f(y)}, गोल करके: **{f(b)}**।"))
+            me.out["value"] = [a, b]
+            lines.append(t(f"**Result:** keep at least **{f(a)}** and at most **{f(b)}** {i} in {self.month(month)}.", f"**नतीजा:** {self.month(month)} में {nm} कम से कम **{f(a)}** और ज्यादा से ज्यादा **{f(b)}** रखें।"))
+        else:
+            calc, u = usual(month)
+            lines.append(t(f"**2. The newest year counts most:** 3 times, the one before 2 times, the oldest once. {calc}. So about **{f(nice(u))}** are usually needed.", f"**2. सबसे नया साल सबसे ज्यादा गिना जाता है:** 3 बार, उससे पहले का 2 बार, सबसे पुराना 1 बार। {calc}। इसलिए आम तौर पर करीब **{f(nice(u))}** चाहिए।") + off(month))
+            me.out["value"] = nice(u)
+            if about == "expect":
+                lines.append(t(f"**3. \"If many ask\"** is the highest of these years, or half of a stronger month beside it: **{f(nice(self.safe(i, month, h)))}**.", f"**3. \"ज्यादा मांग हो तो\"** = इन सालों में सबसे बड़ा, या पास के बड़े महीने का आधा: **{f(nice(self.safe(i, month, h)))}**।"))
+            elif about == "out" and i in self.have:
+                x, parts, m = self.have[i], [], h.now
+                while m < h.now + 24 and len(parts) < 12 and x > 0:
+                    n = round(self.usual(i, m, h))
+                    if n >= .5:
+                        x -= n
+                        parts.append(f"{mon(m)} −{f(n)} = {f(max(0, x))}")
+                    m += 1
+                e = self.ends(i)
+                lines.append(t(f"**3. I take this off the stock, month by month.** {f(self.have[i])} in stock: {', '.join(parts) or 'already finished'}.", f"**3. इसे हर महीने स्टॉक में से घटाता हूं।** स्टॉक {f(self.have[i])}: {', '.join(parts) or 'पहले से खत्म'}।"))
+                lines.append(t(f"**Result:** finished in **{self.month(e)}**.", f"**नतीजा:** **{self.month(e)}** में खत्म।") if e else t("**Result:** it lasts more than two years.", "**नतीजा:** दो साल से ज्यादा चलेगा।"))
+            elif i in self.have:
+                if not self.given or len(self.months) < 2:
+                    self.set(list(range(self.months[0], self.months[0] + 3)))
+                n, s = self.need(i, h=h)
+                lines.append(t(f"**3. I add up the months** {self.label()}: {' + '.join(f(self.usual(i, m, h)) for m in self.months)} = {f(n)}. For safety I count one month as a heavy one: {f(s)}.", f"**3. महीने जोड़ता हूं**, {self.label()}: {' + '.join(f(self.usual(i, m, h)) for m in self.months)} = {f(n)}। सुरक्षा के लिए एक महीना ज्यादा मांग वाला गिनता हूं: {f(s)}।"))
+                st, q = self.start(i), self.buy(i)
+                then = t(" left in stock by then", " तब तक स्टॉक में बचे") if self.months[0] > h.now else t(" in stock", " स्टॉक में")
+                lines.append(t(f"**4. I take off the stock:** {f(s)} − {f(st)}{then} = {f(max(0, s - st))}. Rounded: buy **{f(q)}**." if q else f"**4. I take off the stock:** {f(st)}{then} is enough, so nothing has to be bought.", f"**4. स्टॉक घटाता हूं:** {f(s)} − {f(st)}{then} = {f(max(0, s - st))}। गोल करके: **{f(q)}** खरीदें।" if q else f"**4. स्टॉक घटाता हूं:** {f(st)}{then} काफी हैं, इसलिए कुछ नहीं खरीदना।"))
+                me.out["value"] = q
+                if about == "money" and self.cash and self.price.get(i):
+                    lines.append(t(f"**5. Times the price of today:** {f(q)} × Rs. {f(self.price[i])} = {self.rs(self.worth(i, q))}. All items are added up this way.", f"**5. आज की कीमत से गुणा:** {f(q)} × रु. {f(self.price[i])} = {self.rs(self.worth(i, q))}। सभी सामान इसी तरह जुड़ते हैं।"))
+        lines.append(t("It is the same for every item and month.", "हर सामान और हर महीने के लिए यही तरीका है।"))
+        lines.append(t("I only know what was entered. Add a new camp or a big request yourself.", "मुझे सिर्फ वही पता है जो दर्ज है। नया शिविर या बड़ी मांग खुद जोड़ लें।"))
+        self.next(t(f"Minimum and maximum stock of {i} for each month", f"{nm} का हर महीने का न्यूनतम और अधिकतम स्टॉक") if about in ("levels", "all") else t("How do you calculate minimum and maximum?", "न्यूनतम और अधिकतम कैसे निकालते हैं?"), t("How is the budget calculated?", "बजट कैसे निकालते हैं?") if about != "money" else "", t("How reliable is the forecast?", "अनुमान कितना सही है?"))
         return me.say(*lines)
 
     def do_sure(self):

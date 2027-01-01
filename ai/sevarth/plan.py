@@ -174,7 +174,7 @@ def show(a, stock: bool) -> dict:
             lines.append(t("**Too little in stock now:**", "**अभी स्टॉक में कम है:**"))
             lines += [t(f"- {i}: {f(x)} there, {f(y)} needed. Get about **{f(nice(z - x))}**.", f"- {me.name('item', i)}: {f(x)} हैं, {f(y)} चाहिए। करीब **{f(nice(z - x))}** मंगाएं।") for i, x, y, z in sorted(under, key=lambda r: r[1] / max(1, r[2]))[:10]]
     if stock:
-        lines.append(t("At least = the most given in that month in the last 3 years. At most = also enough for the month after.", "कम से कम = पिछले 3 साल में उस महीने में सबसे ज्यादा जितना दिया। ज्यादा से ज्यादा = अगले महीने के लिए भी काफी।"))
+        lines.append(t("At least = the most given in that month in the last 3 years, or half of a bigger month beside it. At most = also enough for the month after.", "कम से कम = पिछले 3 साल में उस महीने में सबसे ज्यादा जितना दिया, या पास के बड़े महीने का आधा। ज्यादा से ज्यादा = अगले महीने के लिए भी काफी।"))
     lines.append(a.trust(items))
     bad = [i for i in items if a.odd(i)]
     if bad:
